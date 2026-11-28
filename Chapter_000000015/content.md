@@ -10,17 +10,15 @@ They had fourteen months of history. 1,200 lots. 72 of them had suffered a real 
 
 So: 4,000 features, 1,200 rows, 72 positives. They did the sensible-looking thing. Rank all 4,000 sensor features by something called a "univariate F-score", where you score each column on its own by how far the excursion lots' mean sits from the others', ignoring every other column; keep the top 50, fit gradient boosting, and evaluate with ten-fold cross-validation.
 
-**0.91 AUC.**
+**0.91 AUC (Area under the curve - a measure of how accurate a model is).**
 
-That number got the project funded, staffed, and shipped. The threshold was set from the model's own predicted probabilities to catch excursions early, because catching them early was the entire point.
+That number got the project funded, staffed, and shipped. The threshold was set from the model's own predicted probabilities to catch excursions early, because catching them early was why they were building this in the first place.
 
-In its first production quarter, across 270 lots, the model flagged 124 for rework hold. Eleven of those 124 turned out to have a real excursion. The quarter contained sixteen, so five walked straight through. And 113 perfectly good lots sat on hold while someone re-ran metrology and argued about whether to release them.
+In its first production quarter, across 270 lots, the model flagged 124 for rework hold. Just eleven of those 124 turned out to have a real excursion, and 113 perfectly good lots sat on hold while someone re-ran metrology and argued about whether to release them.
 
-A hold costs cycle time, a metrology requeue, and a slot on a tool that something else needed. The fab's own internal number was about $36,000 a lot. One hundred thirteen unnecessary holds is $4.1 million in a single quarter, and that is before the five missed excursions, which is where the actually expensive scrap lives.
+A hold costs cycle time, a metrology requeue, and a slot on a tool that something else needed. The fab's own internal number was about $36,000 a lot. One hundred thirteen unnecessary holds is $4.1 million in a single quarter.
 
-Here is what happened, and it was not the model.
-
-The top-50 features were chosen using the labels of all 1,200 lots. Then cross-validation was run on those 50 columns. Every fold's "held-out" data had already voted on which columns got to be in the table. The selection step saw everything, so there was no held-out set left—just a held-out model, fit on features that had been hand-picked to look good on exactly the rows it was about to be scored against.
+What *actually* happened was the top-50 features were chosen using the labels of all 1,200 lots. Then cross-validation was run on those 50 columns. Every fold's "held-out" data had already voted on which columns got to be in the table. The selection step saw everything, so there was no held-out set left—just a held-out model, fit on features that had been hand-picked to look good on exactly the rows it was about to be scored against.
 
 The size of the illusion is easy to underestimate, so it is worth doing the arithmetic. With 1,200 rows, the standard error of a correlation estimated from a column with no relationship to the target at all is about 1/√1199, or 0.029. Draw 4,000 of those and the largest absolute value you see will land somewhere near 0.10, roughly 3.7 standard deviations out, from pure noise. Treat that as an upper bound: correlated columns behave like fewer independent draws, so the tail is less extreme than 4,000 coin flips would suggest. Select the top 50 of 4,000 and a good fraction of what you selected is the right tail of a noise distribution, pre-validated against your validation set.
 

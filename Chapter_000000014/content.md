@@ -2,13 +2,13 @@
 
 ## Or: Three Thousand Features and One Good Idea
 
-A B2B software company with about 11,000 accounts and $47 million in ARR wanted to know which customers were going to leave. Reasonable ask. They had nine people in customer success, a renewal calendar, and no way to decide who to call first.
+A B2B software company with about 11,000 accounts and $47 million in ARR wanted to know which customers were going to leave, which is, in the grand scheme of things, a pretty reasonable thing to ask. They had nine people in customer success, a renewal calendar, and no way to decide who to call first.
 
-The data team did the modern thing. They pointed an automated feature-engineering tool at the event warehouse—accounts, users, sessions, feature events, support tickets, invoices—turned the depth up, and let it run. It produced 3,400 features. Gradient boosting on top of that hit 0.83 AUC on a held-out set of past renewals.
+The data team did the modern thing and pointed an automated feature-engineering tool at the event warehouse—accounts, users, sessions, feature events, support tickets, invoices—turned the depth up, and let it run. It produced 3,400 features, with gradient boosting on top hitting 0.83 AUC on a held-out set of past renewals.
 
-Nobody had to argue for that model. It shipped.
+Good model, good numbers, ship it.
 
-Eight months on, the CS team had stopped opening the dashboard. Not because it was wrong. Because of *when* it was right.
+Eight months on, the CS team had stopped opening the dashboard. Not because it was wrong, but because of *when* it was right.
 
 Every one of those 3,400 features was an aggregate of product usage: logins per week, sessions per seat, distinct features touched per month, tickets per quarter. All perfectly real signals, and all of them measuring a thing that only moves once an account is already dying. The model lit up reliably at about thirty days from renewal, when weekly active users had fallen off a cliff.
 
@@ -16,9 +16,9 @@ Thirty days out, there is no save. The customer has already run a bake-off, alre
 
 At 120 days out, the 3,400-feature model scored 0.58. Coin flip with extra steps.
 
-What finally cracked it wasn't a model change. A CSM said the thing that everyone in the field already knew and nobody had written down: **accounts don't die when usage drops. Usage drops because the account already died.** The account dies when the champion leaves—the one person who fought for the purchase, ran the rollout, and defended the line item. When they take another job, the renewal is on a countdown that nothing in the product telemetry can see.
+What finally cracked it was something a CSM said: "Accounts don't die when usage drops. Usage drops because the account already died." Put another way, the account dies when the champion—the one person who fought for the purchase, ran the rollout, and defended the line item—leaves. When they take another job, the renewal is on a countdown that nothing in the product telemetry can see.
 
-Nobody logs "the champion left." But two things nearby are logged. So they built exactly two features:
+Nobody logs "the champion left," but two things nearby are logged. So they built exactly two features:
 
 - days since the account's highest-permission user last logged in
 - the trend in the count of distinct admin users over the trailing 90 days
@@ -29,13 +29,13 @@ While they were at it they found the other problem. One of the 3,400 automated f
 
 The postmortem number was $6.2 million: ARR that walked out over two quarters in accounts which, scored by the two-feature model, had been flagged more than 140 days before anyone made a call.
 
-Three thousand four hundred features, generated in an afternoon by a tool. Two features, generated in a hallway by a person who knew what the job actually was. The two won by a distance that isn't close.
+Three thousand four hundred features, generated in an afternoon by a tool didn't get it right. But the two features, generated in a hallway by a person who knew what the job actually was won.
 
 ---
 
 Everything in Part IV was repair. Missing values, outliers, scales, categories—taking the data you were handed and making it safe to model, without lying to the model in the process.
 
-This chapter is the other half of the work, and it is the half where models are actually won. A model can only combine the columns you give it. A gradient-boosted tree is very good at finding interactions (cases where one feature's effect depends on another's value), but only within the space your features span. If nobody ever computed "days since the champion logged in," there is no architecture, no hyperparameter, and no amount of data that recovers it. That column does not exist in the world until a human decides it should.
+This chapter is the other half of the work. A model can only combine the columns you give it. A gradient-boosted tree is very good at finding interactions (cases where one feature's effect depends on another's value), but only within the space your features span. If nobody ever computed "days since the champion logged in," there is no architecture, no hyperparameter, and no amount of data that recovers it. That column does not exist in the world until a human decides it should.
 
 Which is why feature creation stays valuable in a period where everything else is getting commoditized. Anyone can download the same model your competitor is using. Nobody else has your operators' intuition about what makes a customer, a claim, or a shipment go bad.
 
@@ -43,32 +43,32 @@ Which is why feature creation stays valuable in a period where everything else i
 
 ## 14.1 Domain Knowledge: The Competitive Advantage
 
-The best features in any production system almost always look obvious in retrospect and were invisible in advance. That asymmetry is the whole game, and it means your job is less about invention than about extraction—getting what an expert knows out of their head and into a column.
+The best features in any production system almost always look obvious in retrospect and were invisible in advance. That asymmetry means the most important part of your job modeling a scenario is less about invention than about extraction—getting what an expert knows out of their head and into a column.
 
 The people who have it are the ones doing the work: the CSM, the underwriter, the fraud analyst, the dispatcher, the floor supervisor, the radiologist. They are usually not in the room when features get designed, which is the actual root cause of most mediocre feature sets.
 
-There is one question that works better than any other, and it is worth memorizing:
+There is one question that's terrific to ask these experts when you start:
 
 > *"When you look at one of these and you get a bad feeling before you can explain why—what did you just look at?"*
 
-You are not asking for their model. You are asking what their eye went to. The answers come back as things like "I check whether the shipper changed their pickup window twice in a week," or "if the invoice address and the shipping city don't match I read it more carefully," or "when a claim gets reassigned to a third adjuster it's going to be a bad one." Each of those is a feature. Some of them are three lines of SQL.
+You are not asking for their model; you are asking what their eye went to. The answers might be "I check whether the shipper changed their pickup window twice in a week," or "if the invoice address and the shipping city don't match I read it more carefully," or "when a claim gets reassigned to a third adjuster it's going to be a bad one." Each of those could be a feature.
 
-Two other sources are already sitting in your organization and almost nobody mines them:
+Two other sources of rich data are also probably in your organization (more than likely collecting dust):
 
 **The edge-case log from Chapter 7.** Every "wait, how do I handle *this* one?" that your labelers asked is a place where the phenomenon has structure your features don't capture. A labeling ambiguity and a missing feature are frequently the same fact viewed from two directions.
 
 **Incident postmortems.** When a model was badly wrong and somebody wrote up why, the explanation is nearly always phrased in terms of a factor the model didn't have. That document is a feature request that nobody filed.
 
-A raw quantity usually means nothing on its own. A $50,000 transaction is unremarkable for one cardholder and an emergency for another. The place domain knowledge most often turns into math is something called "normalization against context", where you express the raw number relative to the reference the domain says matters instead of reading it on its own (in this case, this transaction over this cardholder's own 90-day median, and over their segment's). The same number, a different denominator, and now it carries the signal:
+A raw quantity usually means nothing without the context. A $50,000 transaction is unremarkable for one cardholder and an emergency for another. The place domain knowledge most often turns into math is something called "normalization against context", where you express the raw number relative to the reference the domain says matters instead of reading it on its own (in this case, this transaction over this cardholder's own 90-day median, and over their segment's). The same number, a different denominator. You can implement it with as little code as the following:
 
 ```python
 df["amt_vs_own_median"] = df["amount"] / df["cardholder_median_90d"]
 df["amt_vs_peer_median"] = df["amount"] / df["segment_median_90d"]
 ```
 
-Almost every strong fraud, risk, and anomaly feature in production is some version of that ratio. The domain knowledge is not in the division. It's in knowing which denominator is the right one.
+Almost every strong fraud, risk, and anomaly feature in production is some version of that ratio. The domain knowledge is in knowing which denominator is the right one.
 
-One caution, because domain knowledge is not automatically correct. Experts carry heuristics that were true five years ago, or that are true for the segment they personally handle and false elsewhere. Treat every expert-supplied feature as a hypothesis with a name attached, build it, measure it, and tell them what you found. The ones that don't hold up are worth reporting back—that conversation is usually more interesting than the ones that work.
+One caution though. Experts carry heuristics that were true five years ago, or that are true for the segment they personally handle and false elsewhere. Treat every expert-supplied feature as a hypothesis, build it, measure it, and tell them what you found. The ones that don't hold up can be worth even more—that conversation is usually more interesting than the ones that work.
 
 ---
 
@@ -84,7 +84,7 @@ Guard your denominators, because this is where new `inf` and `NaN` values enter 
 df["rate"] = df["numerator"] / df["denominator"].replace(0, np.nan)
 ```
 
-Choosing `NaN` over `inf` is deliberate. A `NaN` flows into the missing-data machinery from Chapter 10, where you already have indicators and a policy. An `inf` propagates silently through means and standard deviations and poisons whatever it touches.
+Choosing `NaN` over `inf` is intentional. A `NaN` flows into the missing-data machinery from Chapter 10, where you already have indicators and a policy. An `inf` propagates silently through means and standard deviations and poisons whatever it touches.
 
 **Differences and deltas** encode change, which is frequently what actually matters. Current value versus 30 days ago. Days between events (`df.groupby("account")["ts"].diff().dt.days`). Change since onboarding. A model handed only the current value has to infer motion from a snapshot.
 
@@ -100,7 +100,7 @@ That column answers "how unusual is this *for them*," which is almost always the
 
 **Volatility features.** The rolling standard deviation of a value—`s.shift(1).rolling("30D").std()`, with the shift for the reason 14.3 explains—is a feature in its own right, and it is often more predictive than the value. Accounts whose usage bounces around are behaving differently than accounts with the same average and a flat line.
 
-Polynomial and interaction terms belong to this family too, but they were covered in 12.5 and the combinatorial warning there still applies. Build the products the domain suggests; do not generate all of them and hope.
+Polynomial and interaction terms belong to this family too (covered in 12.5) and the combinatorial warning there still applies. Build the products the domain suggests; do not generate all of them and hope.
 
 ---
 
@@ -115,11 +115,11 @@ The grammar is always the same: **an entity, a window, a statistic, a field.**
 - statistic: count, sum, mean, max, std, nunique, slope
 - field: amount, duration, error, login, ticket
 
-Cross those and you have a large, principled candidate space. Name them so a stranger can read them—`merchant_txn_count_7d`, `account_distinct_admins_90d`—because in two years the naming convention is the only documentation that will still be accurate.
+Cross those and you have a large, principled candidate space. Name them so a stranger (or yourself in three months when you've forgotten everything) can read them—`merchant_txn_count_7d`, `account_distinct_admins_90d`—because in two years the naming convention is the only documentation that will still be accurate.
 
 Multiple windows on the same quantity are how you encode acceleration. `count_7d` and `count_90d` individually say volume; their ratio says whether things are speeding up or falling off, and that ratio is usually the feature that ends up mattering.
 
-Now the landmine. **A rolling aggregate that includes the current row has leaked.**
+Now the landmine: A rolling aggregate that includes the current row has leaked.
 
 This is the most common leak in production feature engineering, it is one character wide, and it survives code review constantly:
 
@@ -144,17 +144,17 @@ Two related traps in the same family:
 
 **The retroactive-update column.** Some source fields get corrected after the fact—an order status that flips to `refunded` weeks later, a diagnosis code amended at discharge. Aggregating the current value of that field over a historical window uses information from the future even though every timestamp looks correct. Chapter 5's lineage work is what tells you which fields do this.
 
-Last thing on aggregations, and it's an operational point rather than a statistical one: these features are expensive to compute at serving time. A 90-day aggregate over an entity's history is a query you cannot afford in a ten-millisecond budget, which is precisely why the feature stores in Chapter 9 exist. If you build a rich set of window features and no plan for serving them, you have built a very good offline model.
+Last thing on aggregations: these features are expensive to compute at serving time. A 90-day aggregate over an entity's history is a query you cannot afford in a ten-millisecond budget, which is precisely why the feature stores in Chapter 9 exist. If you build a rich set of window features and no plan for serving them, you have built a very good offline model.
 
 ---
 
 ## 14.4 Feature Crosses and Combinations
 
-A linear model can learn that Brazil is riskier and that Android is riskier. It has no way to learn that the two together are far riskier than either implies, because a weighted sum cannot represent a conjunction at all. The fix for that blindness is something called a "feature cross", where you treat the combination of two categorical values as one new category with its own behavior (in this case, `country=BR AND device=android` as a distinct thing, rather than "country" and "device" as separate signals). In pandas it is string concatenation, `df["country_device"] = df["country"] + "|" + df["device"]`, and the new column is then encoded like any other categorical. The conjunction becomes a column the model can see.
+A linear model can learn that Brazil is riskier and that Android is riskier. It has no way to learn that the two together are far riskier than either alone, because a weighted sum cannot represent a conjunction at all. The fix for that blindness is something called a "feature cross", where you treat the combination of two categorical values as one new category with its own behavior (in this case, `country=BR AND device=android` as a distinct thing, rather than "country" and "device" as separate signals). In pandas it is string concatenation, `df["country_device"] = df["country"] + "|" + df["device"]`, and the new column is then encoded like any other categorical. The conjunction becomes a column the model can see.
 
 Tree models get some of this for free by splitting on one feature and then the other, which is why crosses feel less essential in a gradient-boosting workflow. "Less essential" is not "unnecessary": an explicit cross saves the tree the depth it would spend rediscovering the conjunction, and depth is a budget.
 
-The cost is cardinality, and it multiplies. Fifty countries crossed with 200 device models is 10,000 levels, most of which will appear a handful of times. You have just created exactly the problem Chapter 13 was about, on purpose, and you inherit the whole toolkit with it: frequency floors, rare bucketing, smoothed target encoding, hashing. Build a cross and you have signed up to encode it properly.
+The cost is cardinality, and it multiplies. Fifty countries crossed with 200 device models is 10,000 levels, most of which will appear a handful of times. You have just created exactly the problem Chapter 13 was about, and you inherit the whole toolkit with it: frequency floors, rare bucketing, smoothed target encoding, hashing. Build a cross and you have signed up to encode it properly.
 
 Which crosses should you build? The ones with a mechanism. If you can say a sentence explaining why the combination behaves differently than the parts—"weekend plus mobile plus a new payment method is how card testing looks"—build it. If the only justification is that both columns are in the table, you are generating candidates for a selection problem you haven't started yet.
 
@@ -162,7 +162,7 @@ For finding candidates rather than guessing, two practical approaches:
 
 **Read a shallow tree.** Fit a depth-3 or depth-4 tree and print it—`export_text(DecisionTreeClassifier(max_depth=3).fit(X, y), feature_names=list(X.columns))` from `sklearn.tree`—then look at which features co-occur along paths. The tree has already done interaction detection for you; the paths it found are crosses worth making explicit.
 
-**SHAP interaction values.** SHAP values, from the `shap` library, split each individual prediction into one contribution per feature so the pieces add up to the prediction; the interaction form does the same for pairs. `shap.TreeExplainer(model).shap_interaction_values(X_sample)` ranks pairs by how much their joint effect exceeds the sum of their individual effects. More expensive, more rigorous. Use it on a sample; the full computation is quadratic in features.
+**SHAP interaction values.** SHAP values, from the `shap` library, split each individual prediction into one contribution per feature so the pieces add up to the prediction; the interaction form does the same for pairs. `shap.TreeExplainer(model).shap_interaction_values(X_sample)` ranks pairs by how much their joint effect exceeds the sum of their individual effects. It's more expensive, but also more rigorous. Use it on a sample; the full computation is quadratic in features.
 
 The principled end of this spectrum is factorization machines and the wide-and-deep family, which learn a compact representation of every pairwise interaction rather than requiring you to enumerate them. If you have very high cardinality and a lot of data, that machinery is doing what you would otherwise do by hand, better. Most teams don't need it, and the ones that do usually already know.
 
@@ -170,7 +170,7 @@ The principled end of this spectrum is factorization machines and the wide-and-d
 
 ## 14.5 Automated Feature Engineering: Featuretools and Beyond
 
-Automated feature engineering deserves a fair hearing, because the cold open above is not an argument against it. It's an argument against using it without knowing what it can and cannot do.
+Automated feature engineering deserves a fair hearing; the opening example is not NECESSARILY an argument against it. It's an argument against using it without knowing what it can and cannot do.
 
 The idea behind Featuretools is something called "deep feature synthesis", where you declare your tables and the relationships between them and let the tool apply aggregation primitives across relationships and transform primitives within them, stacking to a chosen depth (`MEAN(sessions.duration)` at depth one; `STD(users.MEAN(sessions.duration))` at depth two). It composes mechanically and it composes fast.
 
@@ -187,15 +187,15 @@ fm, defs = ft.dfs(
 )
 ```
 
-That `cutoff_time` argument is the one that matters, and it is the one the team in the cold open didn't set. It tells the library, per row, the moment beyond which no data may be used. Without it, deep feature synthesis will happily aggregate across a row's entire history including everything after the label event, and it will produce a beautiful offline number while doing it. **Automated feature tools do not know what a prediction horizon is unless you tell them.**
+That `cutoff_time` argument is the key argument that caused the error in our previous example. It tells the library, per row, the moment beyond which no data may be used. Without it, deep feature synthesis will happily aggregate across a row's entire history including everything after the label event, and it will produce a beautiful offline number while doing it. Automated feature tools do not know what a prediction horizon is unless you tell them.
 
-Where automation genuinely earns its place:
+Where automation is a great fit:
 
 - **Broad relational schemas.** Eight tables of nested relationships where hand-writing the aggregations would take a week and you'd miss half of them.
 - **Early exploration.** Generating a wide candidate set to find out which *families* of features carry signal, before you invest in building any of them properly.
 - **Combinations nobody would type.** Depth-two stacked aggregations are real features that human engineers rarely write out and sometimes should.
 
-Where it structurally cannot help:
+Where it cannot help:
 
 - **It can only recombine what is already logged.** This is the fundamental ceiling. Deep feature synthesis over the SaaS company's warehouse could generate ten thousand features and never produce "days since the highest-permission user logged in," because nothing in the schema marked that user as special. That fact lived in a human's head. The tool does the Cartesian product of the recorded world; it does not extend the recorded world.
 - **Volume is a liability.** Three thousand four hundred features is a serving surface, a monitoring surface, and a maintenance surface. Every one of them is a column somebody has to compute in production, forever, at latency.
@@ -209,9 +209,9 @@ The productive posture is to treat automation as a **candidate generator, not a 
 
 A feature is not real because it was clever. It is real when it improves the metric you care about, at the decision horizon you actually have, without leaking.
 
-**Ablation is the only real test.** The name is borrowed from surgery and the procedure is as blunt: you train the same model with the feature and without it, and read the difference in the metric you care about (in this case, the same model and data with and without the two champion columns). One line per candidate, `cross_val_score(model, X.drop(columns=[f]), y, cv=5, scoring="roc_auc").mean()`, compared against the full-set score. For a small candidate set, leave-one-out tells you what each feature contributes on the margin. For a large one, add-one-in against a fixed baseline is cheaper and answers the question you're actually asking. Either way you get a number, and the number is frequently zero for features everyone was sure about.
+**Ablation is the only real test.** The name is borrowed from surgery and the procedure is just as blunt: you train the same model with the feature and without it, and read the difference in the metric you care about (in this case, the same model and data with and without the two champion columns). One line per candidate, `cross_val_score(model, X.drop(columns=[f]), y, cv=5, scoring="roc_auc").mean()`, compared against the full-set score. For a small candidate set, leave-one-out tells you what each feature contributes on the margin. For a large one, add-one-in against a fixed baseline is cheaper and answers the question you're actually asking. Either way you get a number, and the number is frequently zero for features everyone was sure about.
 
-**Test at the horizon you can act at.** This is the lesson of the cold open and it generalizes far past churn. A model evaluated at "time of renewal" and a model evaluated at "120 days before renewal" are different models with different useful features, and only one of them corresponds to a decision anybody can make. Ask what action the prediction triggers, ask how long that action needs, and evaluate there. A model that is accurate too late is a report, not a model.
+**Test at the horizon you can act at.** This is the lesson of the opening example and it generalizes far past churn. A model evaluated at "time of renewal" and a model evaluated at "120 days before renewal" are different models with different useful features, and only one of them corresponds to a decision anybody can make. Ask what action the prediction triggers, ask how long that action needs, and evaluate there. A model that is accurate too late is a report, not a model.
 
 **Be careful which importance you read.** Gain-based importance, what `model.feature_importances_` returns by default in most gradient-boosting libraries, is biased toward high-cardinality features—a column with many distinct values gets more chances to produce a locally good split, so it accumulates gain whether or not it generalizes. Permutation importance computed on held-out data—`permutation_importance(model, X_test, y_test, scoring="roc_auc").importances_mean` from `sklearn.inspection`—doesn't have that bias and answers a more useful question: how much worse does the model get when this column is scrambled. SHAP gives you direction and per-row attribution on top of that. None of the three tells you anything about causation, and all three get read as if they do.
 
@@ -223,9 +223,9 @@ A feature is not real because it was clever. It is real when it improves the met
 4. Does the source field get retroactively updated?
 5. Is it too good?
 
-That last one is a heuristic and it is worth its weight. A single feature that produces an AUC above 0.9 on its own is leakage until proven otherwise. Chapter 6 put the same rule in the EDA smell test, and it has a better track record than most formal methods.
+That last one can be worth its weight in gold. A single feature that produces an AUC above 0.9 on its own is leakage until proven otherwise. Chapter 6 put the same rule in the EDA smell test, and it has a better track record than most formal methods.
 
-Two things nobody does that you should.
+Two more things to note:
 
 **Cost every feature at serving time.** A feature that adds half a point of AUC and requires a 90-day aggregation over an entity's full event history is not obviously worth shipping. Write the offline gain and the serving cost next to each other and let somebody make an actual decision.
 
@@ -271,4 +271,4 @@ Chapter 15 is the counterweight: filter, wrapper, and embedded selection methods
 
 ---
 
-*P.S. — The part of the churn story that stays with me is that nobody was wrong. The tool worked exactly as documented. The model was correctly trained and fairly evaluated. The 0.83 was real, on the data it was given, at the moment it was measured. Everything was fine except the one question nobody asked out loud, which is what a customer success manager is supposed to do with a prediction that arrives after the customer has already signed with someone else. Ask what the person on the other end is going to do with the number. Ask it first, before you build anything.*
+*P.S. — The part of the churn story that's the most fascinating is that nobody was wrong. The tool worked exactly as documented. The model was correctly trained and fairly evaluated. The 0.83 was real, on the data it was given, at the moment it was measured. Everything was fine EXCEPT nobody asked what a customer success manager is supposed to do with a prediction that arrives after the customer has already signed with someone else. Ask what the person on the other end is going to do with the number. Ask it first, before you build anything.*
