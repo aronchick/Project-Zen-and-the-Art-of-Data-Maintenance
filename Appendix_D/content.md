@@ -8,6 +8,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Active learning.** Training a quick model on a small labeled seed set and letting it tell you which unlabeled examples it is least sure about, labeling those, and repeating. You stop paying people to confirm what the model already knows. Chapter 7.
 
+**Autoencoder.** A neural network trained to squeeze every row through a narrow middle layer (the bottleneck) and reconstruct the original row on the far side, learning a compressed nonlinear representation. Reconstruction error also doubles as an anomaly score. Chapter 15.
+
 **Batch processing.** Working on a whole chunk of data at once, on a schedule, such as a nightly job that recomputes the day. The counterpart of streaming. Chapter 8.
 
 **Cardinality.** How many distinct values a column can take. A device-type column with five values is low-cardinality; a placement column with 2.3 million is about as high as it gets. Chapter 13.
@@ -76,6 +78,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Imputation.** Replacing a missing value with an inferred one based on an assumption about why it is missing. It does not recover what was lost; it inserts a plausible substitute, and the plausibility rests entirely on the assumption. Chapter 10.
 
+**Independent component analysis (ICA).** A linear method for un-mixing overlapping physical sources—such as two speakers recorded by two microphones—into statistically independent signals rather than merely uncorrelated directions. Chapter 15.
+
 **Inter-annotator agreement.** Having several people label the same items and counting how often they concur. Chance agreement inflates the raw number; see Cohen's kappa. Chapter 7.
 
 **Intrinsic dimension.** How many independent directions the data actually varies in, as opposed to how many columns it has. The gap between the two is every reduction technique's headroom. Chapter 15.
@@ -93,6 +97,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **Lambda architecture.** Running a slow, complete batch path and a fast, approximate streaming path side by side and merging them. It looks like the best of both; it is the business logic written twice. Chapter 8.
 
 **Lineage.** The record of where a column came from and every transformation it passed through on the way, so that a bad number can be traced to its source. Chapter 1.
+
+**Linear discriminant analysis (LDA).** A supervised linear reduction that projects data onto directions pushing class centers far apart while keeping each class tight; produces at most min(p, C − 1) components for C classes. Unrelated to latent Dirichlet allocation. Chapter 15.
 
 **Loss function.** The formula training minimizes, and therefore what "wrong" costs. Squared error lets one two-million-dollar claim outweigh a thousand fender-benders; change the formula, not the data. Chapter 11.
 
@@ -118,9 +124,13 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Out-of-fold computation.** Splitting the training data into folds and, for the rows in one fold, computing a target-derived feature using only the other folds, so a row's own label cannot reach its own feature. Chapter 13.
 
+**Partial least squares (PLS).** A supervised linear reduction that builds weighted mixtures of input columns chosen to move together with the target, handling wide tables without LDA's class-count ceiling. Chapter 15.
+
 **Point-in-time correctness.** Computing each training row's features using only what existed at that row's moment. The rule behind feature stores, rolling windows, and most leakage you will meet. Chapter 9.
 
 **Predicate pushdown.** Applying a filter before the data leaves disk rather than after it lands in memory, using the min and max stored with each chunk. Most of the file never gets read. Chapter 3.
+
+**Principal component analysis (PCA).** Rotating a table's axes to line up with the directions where correlated numeric columns spread out most, keeping the widest weighted-recipe columns and dropping the thin ones. Unsupervised, so it ignores the target and erases per-column attribution. Chapter 15.
 
 **Provenance.** The actual, physical, organizational path the data took before it landed in front of you. Every step is a place it could have started lying. Chapter 5.
 
@@ -164,13 +174,19 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Transformation.** Pushing a column through a function that changes its distribution, not just its range, such as a logarithm on claim severity. Scaling moves and stretches a distribution; transformation changes its shape. Chapter 12.
 
+**t-SNE.** Short for t-distributed stochastic neighbor embedding: a nonlinear visualization tool that maps high-dimensional rows onto a 2D scatter plot so close neighbors stay close. Treat its output as an exploratory chart, not as an ML pipeline feature. Chapter 15.
+
 **Type inference.** Letting a library guess each column's type from what the values look like: five digits, so "integer", and a ZIP code becomes a number. Chapter 2.
+
+**UMAP.** Short for Uniform Manifold Approximation and Projection: a fast neighbor-preserving nonlinear mapping for 2D cluster visualization. Exposes a `.transform()` method, though seed sensitivity and lack of interpretability make it risky as a tabular ML feature. Chapter 15.
 
 **Univariate F-score.** Scoring each column on its own by how far one group's mean sits from the others', ignoring every other column. The classic filter, and the classic way to find noise that looks like signal. Chapter 15.
 
 **Unsupervised.** Learning the shape of normal from the inputs alone, with no labels saying which rows were actually bad. It answers "is this unusual", never "is this wrong". Chapter 11.
 
 **Validation set.** A slice of labeled examples the model never trains on, held back so you can grade it. If the answer key is wrong, the scoreboard is wrong. Chapter 1.
+
+**Variance inflation factor (VIF).** A redundancy diagnostic that regresses each feature against all other features to measure how much of its variance the rest of the table already explains; values above 5 to 10 flag severe multicollinearity. Chapter 15.
 
 **Weak supervision.** Training on labels that are cheap and imperfect, produced by rules, heuristics or other models, while modeling how unreliable each source is. Little ground truth goes a long way. Chapter 7.
 
@@ -190,7 +206,11 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **ETL.** Extract, transform, load: the pipeline shape that moves data from source systems into a warehouse. Chapter 4.
 
+**ICA.** Independent component analysis; see Independent component analysis (ICA). Chapter 15.
+
 **KS test.** Kolmogorov-Smirnov test: a statistical test for whether two samples came from the same distribution, used for drift detection. Chapter 5.
+
+**LDA.** Linear discriminant analysis (supervised linear reduction, Chapter 15); also used in NLP for latent Dirichlet allocation, an unrelated topic model.
 
 **MAD.** Median absolute deviation, the robust cousin of the standard deviation. Chapter 11.
 
@@ -200,7 +220,9 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **OLAP.** Online analytical processing: the scan-and-summarize workload a data warehouse is built for. Chapter 8.
 
-**PCA.** Principal component analysis: replacing columns with a smaller set of constructed directions of maximum variance. Chapter 15.
+**PCA.** Principal component analysis: rotating correlated numeric columns into a smaller set of weighted-recipe axes capturing the largest spread. Chapter 15.
+
+**PLS.** Partial least squares; see Partial least squares (PLS). Chapter 15.
 
 **SHAP.** SHapley Additive exPlanations; see SHAP values. Chapter 14.
 
@@ -209,3 +231,9 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **SMOTE.** Synthetic minority oversampling technique, a way to manufacture examples of a rare class. Chapter 21.
 
 **TF-IDF.** Term frequency times inverse document frequency: a weighting that scores a word by how often it appears in a document and how rare it is across documents. Chapter 15.
+
+**t-SNE.** t-distributed stochastic neighbor embedding; see t-SNE. Chapter 15.
+
+**UMAP.** Uniform Manifold Approximation and Projection; see UMAP. Chapter 15.
+
+**VIF.** Variance inflation factor; see Variance inflation factor (VIF). Chapter 15.

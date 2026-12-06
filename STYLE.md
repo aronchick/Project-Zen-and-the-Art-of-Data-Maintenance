@@ -26,6 +26,9 @@ Write for a reader who is smart but new to the field. The goal of the book is to
 - Inside sections, the first time the argument leans on a term the reader may not have (k-nearest-neighbors, regularization, AUC, gradient descent, one-hot, cardinality, train/serve skew, MCAR), give it one or two sentences of definition at that point, in the voice of the book, not as a glossary aside or a bulleted definitions block.
 - Do not define words any technical reader already has (mean, column, API, database, CSV).
 - Test for every paragraph: could someone who has never trained a model follow this sentence? If not, define or cut the term.
+- Never use or lean on a technique, algorithm, or concept before giving the reader a plain-English mental model of what it does and why a practitioner reaches for it.
+- Every core technique, algorithm, or failure mode needs a concrete, trivial everyday example (two columns, height and weight, five versions of house size, flipping coins) *before* discussing caveats, edge cases, or trade-offs.
+- A textbook math phrase ("orthogonal directions of maximum variance", "singular value decomposition", "non-Gaussian", "between-class scatter") never counts as an explanation.
 
 **Introducing a concept for the first time.** When a concept enters the book for the first time, the reader is meeting a thing, not recalling a word. Introduce it inside the narrative, in this order:
 
@@ -57,3 +60,4 @@ The code targets the current release of every library, and the reader runs it wi
 
 - No first-person experience claims ("I once saw", "in my experience"). Earlier passes removed these book-wide; do not reintroduce them.
 - Preserve the conversational cold-open voice: every chapter opens with a disaster story, the tone is dry and direct, em-dashes are house style, and the two rules above add to the prose rather than restyle it.
+- Avoid LLM writing tells: template monotony (repeating "N things about X" followed by bold lead-ins and a mic-drop closer across every subsection), stacked binary contrasts ("not X, it's Y"), faux-insight setups ("the constraint nobody expects"), fake-profound kickers, and filler openers ("At the end of the day", "It's important to note", "Let's dive in").

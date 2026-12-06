@@ -2,128 +2,138 @@
 
 ## Or: The Most Expensive 0.91 Ever Measured
 
-A 300mm semiconductor fab ran about ninety wafer lots a month. Each lot carried roughly $1.2 million of product by the time it reached the back half of the line, and the thing everyone in the building was afraid of was a yield excursion: a drifting tool quietly ruining lot after lot before anyone noticed on the electrical test data three weeks later.
+A semiconductor fab—a factory turning silicon wafers into microchips—ran about ninety wafer lots a month. Each lot carried roughly $1.2 million of product by the time it reached the back half of the line. What kept everyone in the building awake was a yield excursion: a drifting machine quietly ruining batch after batch of chips before anyone caught it on final electrical testing three weeks later.
 
-The fab had instrumentation for days. Around two hundred sensor-step channels across the etch and deposition tool chain: chamber pressure, RF forward and reflected power, gas flows, electrode temperature, endpoint signal. The data team summarized each sensor trace per step with about twenty statistics—mean, standard deviation, slope, range, time-above-threshold—and ended up with roughly 4,000 columns describing every lot.
+The factory was wired with sensors everywhere. Roughly two hundred sensor channels tracked the etch and deposition tools: chamber pressure, radio-frequency power, gas flows, electrode temperature, endpoint signal. To feed a machine learning model, the data team did what Chapter 14 teaches you to do: they summarized every sensor's trace per processing step with about twenty statistics—mean, standard deviation, slope, range, time above threshold. Two hundred channels times twenty statistics left them with roughly 4,000 columns describing every wafer lot.
 
-They had fourteen months of history. 1,200 lots. 72 of them had suffered a real excursion, a base rate of six percent.
+Their historical table held fourteen months of production: 1,200 lots in total. Seventy-two of those lots had suffered a confirmed excursion, so the team had real labels for what went wrong, at a base rate of six percent (six out of every hundred lots went bad).
 
-So: 4,000 features, 1,200 rows, 72 positives. They did the sensible-looking thing. Rank all 4,000 sensor features by something called a "univariate F-score", where you score each column on its own by how far the excursion lots' mean sits from the others', ignoring every other column; keep the top 50, fit gradient boosting, and evaluate with ten-fold cross-validation.
+Pause and look at the shape of that table: **4,000 columns, 1,200 rows, and only 72 bad lots.** More than three times as many columns as rows. Before you can train a useful model on a table like that, you have to cut it down to a size the data can actually support.
 
-**0.91 AUC (Area under the curve - a measure of how accurate a model is).**
+To cut 4,000 columns down to something manageable, the team ranked every column using something called a "univariate F-score", where you grade each column on its own by how far the bad lots' average sits from the healthy lots' average relative to the spread inside each group, ignoring every other column (in this case, scoring all 4,000 sensor summaries one by one). They kept the top 50 columns, trained a gradient-boosted tree model, and checked it with ten-fold cross-validation.
 
-That number got the project funded, staffed, and shipped. The threshold was set from the model's own predicted probabilities to catch excursions early, because catching them early was why they were building this in the first place.
+**0.91 AUC** (a ranking score from 0.5 to 1.0 measuring how reliably the model scores a random bad lot above a random healthy lot, where 0.5 is a coin flip and 1.0 is perfect separation).
 
-In its first production quarter, across 270 lots, the model flagged 124 for rework hold. Just eleven of those 124 turned out to have a real excursion, and 113 perfectly good lots sat on hold while someone re-ran metrology and argued about whether to release them.
+That 0.91 got the project funded, staffed, and pushed to the factory floor. The team tuned the alert threshold to catch excursions early, since early detection was the whole reason for building the system.
 
-A hold costs cycle time, a metrology requeue, and a slot on a tool that something else needed. The fab's own internal number was about $36,000 a lot. One hundred thirteen unnecessary holds is $4.1 million in a single quarter.
+In its first production quarter, across 270 lots, the model flagged 124 for rework hold. Eleven of those 124 actually had an excursion. The other 113 were perfectly healthy lots pulled off the line while engineers re-ran metrology—re-measuring the wafers on specialized inspection tools—and argued over whether to release them.
 
-What *actually* happened was the top-50 features were chosen using the labels of all 1,200 lots. Then cross-validation was run on those 50 columns. Every fold's "held-out" data had already voted on which columns got to be in the table. The selection step saw everything, so there was no held-out set left—just a held-out model, fit on features that had been hand-picked to look good on exactly the rows it was about to be scored against.
+Each unnecessary hold cost cycle time, a metrology queue slot, and an idle machine someone else needed. The fab priced a hold at roughly $36,000 a lot. One hundred thirteen false alarms came to $4.1 million in a single quarter.
 
-The size of the illusion is easy to underestimate, so it is worth doing the arithmetic. With 1,200 rows, the standard error of a correlation estimated from a column with no relationship to the target at all is about 1/√1199, or 0.029. Draw 4,000 of those and the largest absolute value you see will land somewhere near 0.10, roughly 3.7 standard deviations out, from pure noise. Treat that as an upper bound: correlated columns behave like fewer independent draws, so the tail is less extreme than 4,000 coin flips would suggest. Select the top 50 of 4,000 and a good fraction of what you selected is the right tail of a noise distribution, pre-validated against your validation set.
+The bug happened before cross-validation even started. The team picked the top 50 columns using the labels of *all 1,200 lots*, and only then ran ten-fold cross-validation on those 50 columns. Every fold's "held-out" validation rows had already voted on which columns survived. The model was tested on rows it had not trained on, using columns hand-picked to look predictive on those exact rows.
 
-When someone finally moved the selection inside the cross-validation loop, so each fold picked its own 50 columns from its own training rows, the same pipeline scored **0.66**.
+An everyday thought experiment shows how big that illusion can get. Hand 4,000 people a fair coin and have each person flip it 20 times. Purely by luck, a handful of people will flip 16 or 17 heads. If you pick the top 50 "best coin flippers" and grade them using the exact same 20 flips, you will conclude you discovered fifty gifted coin flippers. Hand them a fresh coin tomorrow and they all drop back to 50 percent.
 
-That is the real number. It was always the real number.
+The math on the fab's 1,200 rows works the same way. For a column of pure random noise with zero relationship to excursions, its sample correlation with the target still wobbles by a standard error of about 1/√1199, or 0.029. Draw 4,000 independent noise columns and the largest absolute correlation lands around 0.11—roughly 3.7 standard deviations from zero—from nothing but chance. Real sensor columns move together in groups, so they behave like fewer independent draws than 4,000 separate coins, which narrows the tail somewhat, but picking the top 50 out of 4,000 still sweeps up a pile of lucky noise that has been pre-screened to match your validation rows.
 
-The rest of the story is better. A process engineer who had been in the building for eleven years listened to the postmortem and pointed at a control chart taped to the wall near the etch bay. The chart tracked within-lot variance of chamber pressure during the main etch step, per chamber, against that chamber's own trailing twenty-lot baseline. He had been watching it by eye for years, because a chamber starting to drift gets noisy before it gets wrong.
+When someone moved the top-50 selection *inside* the cross-validation loop—so each fold picked its own 50 columns using only that fold's training rows—the exact same pipeline scored **0.66 AUC**. That was always the model's real performance.
 
-Two features, built the way Chapter 14 described—a quantity normalized against its own recent history—plus seven survivors from an honest nested selection. Nine columns. Nested AUC **0.74**.
+During the postmortem, a process engineer who had worked on the floor for eleven years pointed at a paper control chart taped to a pillar near the etch bay. The chart tracked the within-lot variation of chamber pressure during the main etch step, per chamber, compared against that chamber's own trailing twenty-lot baseline. He had watched it by eye for years because a drifting chamber gets noisy before it drifts out of spec.
 
-They also tried the other obvious move first: PCA on all 4,000 sensor features, keep 40 components, model on those. Nested AUC 0.71, which is respectable and nearly as good as the nine hand-built columns. It was abandoned anyway, for a reason that has nothing to do with accuracy. When the model flagged a lot, the fab's next question was always the same three words—*which chamber, which step*—and the answer from a 40-component model is a weighted sum across 4,000 measurements spanning the whole etch and deposition chain. Nobody can walk to that.
+The team turned that intuition into two features built the Chapter 14 way—current spread divided by the chamber's recent baseline—and combined them with seven columns that survived an honest nested selection. Nine real sensor columns total, scoring **0.74 AUC**.
 
-Four thousand features and a 0.91 that meant nothing. Nine features and a 0.74 that moved a technician to a specific chamber.
+Before landing on those nine columns, they had also tested another common way to shrink 4,000 columns: compressing all 4,000 sensor measurements into 40 blended mathematical summaries using PCA (principal component analysis, which Section 15.3 walks through from scratch). That 40-column compressed model scored **0.71 AUC**, nearly matching the nine hand-built columns. The fab scrapped it anyway. Whenever the model flagged a lot, the floor team always asked the same question—*which chamber, which step?*—and a compressed model answers with a weighted blend of 4,000 measurements spread across the whole factory. Nobody can walk over to "Component 14" with a wrench.
 
 ---
 
-Chapter 14 handed you a machine for manufacturing features, and the inevitable result of using it is more columns than you can defend. This chapter is about getting back down to a set you can ship, and it has two halves that are frequently confused.
+Chapter 14 gave you the machinery to create features, and using it almost always leaves you with more columns than your data or your operations team can support. This chapter is about getting that wide table back down to something an ML model can genuinely learn from and your team can run in production.
 
-**Selection** is where you keep a subset of your original columns and discard the rest (in this case, nine named sensor summaries a technician can walk to). What survives still means what it meant—`chamber_7_pressure_std_vs_baseline` is still that, and a human can read it, serve it, and go look at chamber 7.
+There are two ways to shrink a wide table, and teams constantly confuse them:
 
-**Reduction** is where you replace your columns with a smaller number of constructed mixtures (the 40 components nobody could walk to). Those combinations can carry more information per column than any subset of the originals, and they cost you the ability to say what any one of them is.
+- **Feature selection** keeps a subset of your original columns and discards the rest (in the fab, nine named sensor columns a technician can walk to). Every surviving column keeps its original meaning: `chamber_7_pressure_std_vs_baseline` still points straight at chamber 7.
+- **Dimensionality reduction** replaces your original columns with a smaller number of newly constructed blends (the fab's 40 summary components). Each blended column can pack more statistical information than any single original column, at the cost of losing direct human meaning.
 
-Both answer the same pressure and they are not interchangeable. Choosing between them is mostly a question about who reads the output and what they do next.
+Picking between them starts with a practical question: once the model outputs a score, who acts on it, and do they need to know *which input* triggered it?
 
 ---
 
 ## 15.1 The Curse of Dimensionality: Implications and Solutions
 
-What ate the fab usually gets filed under something called the "curse of dimensionality", where you have so many columns relative to rows that distances stop meaning anything, noise columns look like signal, and models overfit (in this case, 4,000 columns, 1,200 rows, 72 positives). It is one phrase covering at least four distinct problems. They have different mechanisms, different severity, and different fixes, and lumping them together is how teams end up applying the wrong remedy.
+When teams have too many columns for the rows they collected, the trouble usually gets lumped under something called the "curse of dimensionality", where adding more columns relative to rows spreads data thin, makes distances stop separating points, lets noise mimic signal, and causes models to overfit (in the fab's case, 4,000 columns on 1,200 rows with 72 bad lots). That single label hides four different failure modes. Knowing which one is hurting your table tells you which fix actually works.
 
-**Problem one: sample sparsity.** The volume of the space grows exponentially with dimension, so a fixed number of points gets exponentially more spread out. Ten points per dimension is dense coverage in 1-D and 10^20 points in 20-D. Any method that relies on having neighbors nearby—kernel density, local regression, k-nearest neighbors—degrades for this reason alone.
+**Sample sparsity.** Adding columns multiplies the volume of the space your data lives in. Imagine placing 10 evenly spaced dots along a 1-foot ruler: every spot on the ruler sits close to a dot. Now build a 1-foot square (2 dimensions) with the same spacing: you need `10 × 10 = 100` dots. In a 1-foot cube (3 dimensions), you need 1,000. At 20 dimensions, keeping that same coverage requires `10^20` rows—more rows than grains of sand on Earth. Any method that relies on finding nearby examples (k-nearest-neighbors, kernel density estimation, local regression) starves in high dimensions because almost every point sits alone in empty space.
 
-**Problem two: distance concentration.** As dimension grows, the distances between all pairs of points converge toward each other, so the ratio between the nearest and the farthest point approaches one and "close" stops meaning anything. Chapter 11 raised this as the reason distance-based outlier detection fades out past a few dozen dimensions, with the caveat that matters here too: the effect depends on the dimensions carrying genuinely independent information. Four thousand correlated sensor readings off the same tool chain do not behave like 4,000 independent dimensions, which is precisely why reduction can work at all.
+**Distance concentration.** As you add independent columns, the distances between pairs of rows start looking alike. Picture two customers who actually differ on age and income, plus 500 columns of random survey noise. When you compute straight-line distance across all 502 columns, the 500 noise columns drown out the 2 real ones. The nearest neighbor and the farthest row end up nearly the same distance away, so "closest" stops meaning anything. Chapter 11 raised this same mechanism for distance-based outlier detection. The saving grace is that this collapse depends on *independent* columns: 4,000 correlated sensors bolted onto the same machine do not behave like 4,000 independent axes, which is why compression can work at all.
 
-**Problem three: multiple comparisons in selection.** This is the one that ate the fab, and it is the least discussed of the four. Every candidate column is another lottery ticket in a search for columns that look predictive. The more tickets, the better the best one looks, with no change in the underlying truth. The arithmetic in the cold open is the whole mechanism: noise at the right tail of 4,000 draws is indistinguishable from modest signal, and you selected specifically on the quantity you then reported.
+**Multiple comparisons in selection.** Every candidate column you test against your target is another coin flip in the fab's 4,000-coin experiment. Test 10 columns and the best noise column barely stands out. Test 4,000 columns and dozens of pure-noise columns will correlate with your target by luck alone. When you select the winners using the same rows you later score on, you bake that luck straight into your evaluation metric.
 
-**Problem four: estimator variance.** Once the number of features reaches the number of rows, ordinary least squares no longer has a unique solution, and unregularized models fit the training set perfectly while learning nothing. Short of that, as p merely approaches n, the solution is unique and wildly high-variance, which is bad in a less obvious way. This is the regime where regularization stops being a tuning choice and becomes load-bearing.
+**Estimator variance (more unknowns than equations).** Think back to school algebra: if you have 2 equations and 5 unknowns (`a + b + c + d + e = 10`), infinitely many combinations fit those two equations perfectly, and almost all of them fail on the third equation. Linear regression hits the exact same wall once your feature count `p` reaches your row count `n` (specifically `p >= n` once you include an intercept). Even before `p` reaches `n`, as columns approach rows, ordinary unregularized models fit tiny wiggles in the training data and swing wildly on new rows. Regularization—penalizing large weights—stops being a nice-to-have and becomes mandatory.
 
-The useful counterweight is something called **intrinsic dimension**, where you count how many independent directions the data actually varies in, as opposed to how many columns it has. Your data lives in a space with 4,000 axes, but the set of configurations a working fab actually produces is a much lower-dimensional surface inside it—correlated, constrained by physics and by recipe. Ambient dimension is how many columns you have. Intrinsic dimension is how many independent directions your data actually varies in. The curse is a function of the second one, and the gap between the two is the headroom available to every technique in this chapter.
+Why do real datasets with hundreds or thousands of columns ever work, then? Because of something called **intrinsic dimension**, which counts how many truly independent factors the data varies along, as opposed to how many columns happen to sit in your table. Suppose your table records a person's height in inches, height in centimeters, arm span, and shoe size. You have four columns (ambient dimension = 4), yet all four move together because they mostly measure one underlying quantity: how big the person is (intrinsic dimension ≈ 1). The fab's 4,000 sensor columns were similarly tied together by physics and machine recipes—far fewer than 4,000 independent dials were actually turning. The gap between your column count and your intrinsic dimension is the slack every method in this chapter exploits.
 
-It is worth estimating that gap before you do anything else, because it tells you what to expect. The cheapest estimate is the PCA spectrum: scale your columns, fit PCA, and look at how many components it takes to reach 90 or 95 percent of the variance. If 4,000 columns need 40 components to explain 95 percent of their variance, you have a strong hint about how much real structure is in there.
+High column counts are not automatically fatal. A strongly regularized linear model over a million sparse word-count columns (where most entries in each row are zero and you have hundreds of thousands of rows) behaves cleanly every day in search and spam filtering. High dimension bites hardest in the fab's regime: modest row counts, rare positives, dense noisy columns, and careless selection.
 
-One honest qualification, because the curse gets preached as an absolute and it is not. Very wide models with very strong regularization and a lot of data routinely do fine with enormous feature counts—a linear model over millions of sparse text features is a standard, well-behaved thing. The curse bites hardest in exactly the regime the fab was in: few rows, fewer positives, many noisy columns, and a selection step pointed at the validation data. Dimension is dangerous in proportion to how little data you have per dimension and how much of the dimension is noise.
-
-And underneath all four statistical problems sits the operational one from Chapter 14. Every column is a pipeline that can break, a schema that can drift, and a serving cost that recurs forever. A thousand features is a thousand permanent obligations, independent of whether any of them help.
+Beneath the math sits the operational reality from Chapter 14. Every column you ship is an upstream query that can fail, a schema that can drift, and a serving cost you pay on every prediction. Cutting 400 columns down to 25 removes 375 future outages even if your AUC stays flat.
 
 ---
 
 ## 15.2 Filter, Wrapper, and Embedded Selection Methods
 
-The three families are distinguished by how much they know about your model. "Filters", where you score each column against the target on its own and cut, know nothing about it (the fab's top-50 F-score cut was a filter). "Wrappers", where you run the model repeatedly on candidate subsets and keep what scores best, treat it as a black box. "Embedded" methods, where the model's own fitting procedure drives some features to nothing, are inside it.
+When you want to keep original, human-readable columns, feature-selection tools fall into three families based on **how much the selector knows about the ML model you plan to train**:
+
+- **Filters** know nothing about your ML model. They grade each column against the target on its own using a fast statistical score and keep the top `k` (the fab's top-50 F-score cut was a filter).
+- **Wrappers** treat your ML model as a black box. They train and score the model repeatedly on different candidate subsets of columns and keep whichever subset scores best.
+- **Embedded methods** build selection directly into the model's own training algorithm, shrinking weak columns to zero weight or ignoring them while fitting.
 
 ### Filters
 
-A filter scores each feature against the target independently, ranks, and cuts. Pearson or Spearman correlation for regression, ANOVA F-statistic or mutual information for classification, chi-squared for non-negative count-like features against a categorical target.
+A filter computes one score per column against the target, sorts from highest to lowest, and cuts at a threshold. Common scores are Pearson or Spearman correlation for numeric targets, the ANOVA F-statistic (`f_classif`) or mutual information (`mutual_info_classif`) for classification, and chi-squared (`chi2`) for non-negative counts or binary flags against a categorical target.
 
 ```python
 from sklearn.feature_selection import SelectKBest, f_classif, mutual_info_classif
 
-# Between-class mean difference, so linear association only
-sel = SelectKBest(f_classif, k=200)
+# Compares class means only; misses patterns where group averages match
+sel_f = SelectKBest(f_classif, k=200)
 
-# Captures nonlinear association; nearest-neighbor estimator, so set the seed
-sel = SelectKBest(
+# Captures nonlinear relationships via nearest neighbors; set random_state
+sel_mi = SelectKBest(
     lambda X, y: mutual_info_classif(X, y, random_state=0),
     k=200,
 )
 ```
 
-Filters are extremely cheap, which is their entire reason to exist: cutting 4,000 columns to 400 before a wrapper runs is the difference between an afternoon and a week of recursive elimination. They also have two failure modes that you should expect rather than discover.
+Filters exist because they are fast. Trimming 4,000 columns down to 300 with a filter takes seconds and turns a week-long wrapper run into an afternoon. Before trusting a filter, understand its two blind spots.
 
-**Filters are blind to interactions.** A feature with zero marginal association can be essential in combination. The textbook case is an exclusive-or relationship: neither input correlates with the target at all, and together they determine it completely. Univariate ranking puts both at the bottom. Real versions of this are less tidy and quite common—a sensor reading that only matters conditional on which recipe was running.
+**Filters are blind to interactions.** Because a filter looks at one column at a time, it throws away columns that only matter when paired with another column. Take a trivial coffee-shop example: suppose you want to predict `buys_coffee` from two columns, `is_commuter` and `is_weekend`. Commuters buy coffee on weekdays (`is_commuter=1, is_weekend=0`) and tourists buy coffee on weekends (`is_commuter=0, is_weekend=1`). Look at `is_commuter` by itself: half of commuters buy coffee (weekdays) and half of non-commuters buy coffee (weekends)—exact 50/50 split, zero correlation with the target. Look at `is_weekend` by itself: 50 percent of weekday rows buy coffee and 50 percent of weekend rows buy coffee—zero correlation again. A univariate filter scores *both* columns at zero and drops them, even though together they predict 100 percent of sales. Real production versions look like a sensor reading that only signals trouble when a specific recipe is running, or a transaction size that only screams fraud on a newly created account. If interactions drive your domain, use a filter only as a coarse pre-screen with a generous `k`, or skip straight to tree-based or wrapper methods.
 
-**Filters are blind to redundancy.** Top-k on 4,000 correlated sensor summaries will cheerfully return twenty descriptions of the same physical quantity, because each of them individually correlates with the target. You selected one feature twenty times and spent your budget doing it.
+**Filters are blind to redundancy.** Suppose you are predicting house prices and your table includes six columns: `square_feet`, `square_meters`, `heated_sqft`, `lot_sqft`, `num_rooms`, and `school_rating`. All five size columns correlate strongly with price—maybe 0.80 to 0.85 each—while `school_rating` correlates at 0.55. Ask `SelectKBest(..., k=5)` for the top five columns and it happily hands you five copies of house size while throwing away `school_rating`. You spent your entire five-feature budget measuring one fact five times. On the fab's 4,000 sensor summaries, top-50 univariate filtering did the exact same thing, grabbing twenty near-identical statistics from the same sensor trace. To avoid this, deduplicate correlated clusters (Section 15.6) before or alongside filtering.
 
-Two notes on the specific tools, because both get misused. `chi2` requires non-negative inputs and treats them as frequencies or counts, so running it on standardized data is a category error that will either error out or silently mean nothing. And `VarianceThreshold` is nearly useless as a selector, because variance depends on units—a column in millions has large variance and a probability in [0,1] has small variance, and neither fact is about usefulness. It does have one good job: catching constant and near-constant columns, which is a real data-quality check rather than a selection method.
+Two quick traps with specific scikit-learn filters. First, `chi2` expects non-negative counts or frequencies: passing standardized data (which contains negative numbers) raises a `ValueError`, and shifting continuous measurements into `[0, 1]` just to make `chi2` run produces questionable rankings because the test assumes frequency tables. Second, `VarianceThreshold(threshold=0.0)` is not a real feature selector, because variance depends on units—income in dollars has huge variance and a `[0, 1]` probability has tiny variance regardless of usefulness. Use `VarianceThreshold` strictly as a data-cleaning check to drop constant or near-constant dead columns.
 
 ### Wrappers
 
-A wrapper uses the model's own performance as the scoring function. Recursive feature elimination fits, drops the weakest features by the model's own coefficients or importances, and repeats. Sequential selection adds (forward) or removes (backward) one feature at a time, keeping whichever choice most improves a cross-validated score.
+A wrapper scores subsets of columns by actually training and cross-validating your model. **Recursive feature elimination** (`RFECV`) trains the model on all columns, drops the weakest slice according to the model's weights or importances, and repeats until cross-validated performance stops improving. **Sequential feature selection** (`SequentialFeatureSelector`) builds a subset greedily, adding (forward) or removing (backward) one column per step based on cross-validated score.
+
+Because linear models rank features by coefficient size—and coefficient size depends on units (Chapter 12)—always scale inside the estimator you hand to `RFECV`:
 
 ```python
 from sklearn.feature_selection import RFECV
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
+pipe = Pipeline([
+    ("scale", StandardScaler()),
+    ("model", LogisticRegression(max_iter=1000)),
+])
 sel = RFECV(
-    estimator=LogisticRegression(max_iter=1000),
-    step=0.1,                                  # drop 10% per round, not one
+    estimator=pipe,
+    step=0.1,                                  # drop 10% per round
     cv=StratifiedKFold(5, shuffle=True, random_state=0),
     scoring="roc_auc",
     min_features_to_select=5,
+    importance_getter="named_steps.model.coef_",
 )
 ```
 
-Wrappers optimize the thing you care about, which is their appeal, and they are expensive in a way that scales badly. Recursive elimination with a step size is a manageable number of fits; forward sequential selection costs roughly k·p cross-validated fits to reach k features, and about p²/2 to walk the whole path. On 4,000 columns, picking even 20 features is 80,000 cross-validated fits, which is why filters run first.
+Wrappers score subsets directly against the metric you actually care about and naturally catch interactions and redundancy, since dropping a redundant copy barely moves the score while keeping a complementary column helps. Their first cost is compute. `RFECV` with `step=0.1` finishes in roughly ten rounds, whereas forward sequential selection evaluates about `k · p` cross-validated fits to pick `k` features (and `p² / 2` to walk all `p` columns). On 4,000 columns, picking just 20 features takes nearly 80,000 cross-validated fits—which is why teams trim with a filter or correlation clustering first.
 
-The subtler cost is that a wrapper is a search over a huge space of feature subsets, scored on data. Searched hard enough, it will find a subset that looks good on the scoring data by luck. The selection metric is optimistically biased for the same reason the fab's 0.91 was, just less dramatically, and the fix is the same: the wrapper's internal cross-validation is a tuning signal, never a performance estimate.
-
-Wrappers also inherit the biases of whatever estimator you handed them. Recursive elimination driven by gradient-boosting gain importance inherits gain importance's documented pull toward high-cardinality columns, which Chapter 14.6 covered. You are not selecting features; you are selecting features *as ranked by that estimator's quirks*.
+Their second cost is overfitting the search itself. Trying thousands of feature subsets against one cross-validation split will eventually stumble onto a subset that flatters those folds by chance. Treat a wrapper's internal CV score as a tuning signal, never as your final performance report. Also remember that a wrapper inherits its estimator's quirks: driving `RFECV` with gradient-boosting gain importance pulls toward high-cardinality columns for the same reason Chapter 14.6 warned about.
 
 ### Embedded methods
 
-Embedded methods make selection part of fitting. The workhorse is something called "L1 regularization", better known as the "lasso", where you penalize the sum of absolute coefficient sizes so the weakest ones land on exactly zero and leave the model. Selection happens inside the fit.
+Embedded methods perform selection inside the model fit itself. The classic tool is something called "L1 regularization", better known as the "lasso", where you add a penalty proportional to the sum of the absolute sizes of the model's weights (`|w₁| + |w₂| + ...`). Unlike L2 regularization (ridge), which shrinks weak weights close to zero without quite reaching it, the sharp corner of the absolute-value penalty pushes weak weights all the way to *exact zero*, kicking those columns out of the model automatically.
 
 ```python
 from sklearn.linear_model import LogisticRegressionCV
@@ -132,7 +142,6 @@ from sklearn.preprocessing import StandardScaler
 
 l1_pipe = Pipeline([
     ("scale", StandardScaler()),
-    # l1_ratios=(1.0,) is pure L1.
     ("model", LogisticRegressionCV(
         l1_ratios=(1.0,), solver="saga", Cs=20,
         scoring="roc_auc", max_iter=5000, cv=5,
@@ -140,77 +149,94 @@ l1_pipe = Pipeline([
 ])
 ```
 
-Four facts about the lasso that determine whether it is the right tool:
+Before relying on the lasso, check four practical behaviors:
 
-**It requires standardized inputs.** The penalty is applied to coefficient magnitudes, and coefficient magnitudes depend on the units of their features. Penalizing a coefficient on dollars and a coefficient on log-dollars equally is an arbitrary decision about which feature to prefer. This is the same fitted-on-the-training-split scaler from Chapter 12, in a place where skipping it changes which features survive.
+- **Standardize first.** Because the penalty shrinks raw coefficient magnitudes, measuring distance in feet instead of miles makes its weight 5,280 times smaller and lets it dodge the penalty. Putting `StandardScaler()` inside the pipeline is mandatory.
+- **Correlated groups trigger a coin flip.** Hand the lasso `square_feet` and `square_meters` and it assigns all the weight to one and zeros out the other. Resample the data slightly and it flips to the other one. Never read a zero lasso weight as proof that a column is useless.
+- **Row-count ceiling when `p > n`.** With an intercept, an L1 linear model can keep at most `n - 1` nonzero features (you cannot solve for more independent nonzero weights than you have data rows). On 4,000 columns and 1,200 rows, loosening the penalty still stops before 1,200 columns.
+- **Elastic net stabilizes groups.** Mixing L1 and L2 penalties—for example `l1_ratios=(0.2, 0.5, 0.8)` in `LogisticRegressionCV`, or `ElasticNetCV` for regression—lets correlated columns share weight instead of fighting over who survives. You keep a slightly larger set in exchange for much steadier behavior across retrains.
 
-**When features come in correlated groups, it picks one and zeros the rest, and which one it picks is arbitrary.** Resample the data and a different member of the group wins. This is the single most important thing to know about lasso selection, and 15.6 is largely about living with it.
-
-**With p > n it can select at most n features.** That is a structural property of the solution path, not a tuning artifact. If you have 4,000 columns and 1,200 rows, no amount of loosening the penalty gets you past 1,200 nonzero coefficients.
-
-**Elastic net is usually the better default.** Adding an L2 term to the L1 term makes correlated groups share weight instead of fighting, which both stabilizes selection and keeps the group visible. The cost is that it zeroes out less aggressively, so you get a larger set.
-
-Tree ensembles are embedded selectors too, via `SelectFromModel` on their importances, with the bias caveat above. Permutation importance computed on held-out data is the better-behaved ranking and costs one pass over the data per column per repeat, with no refitting.
+Tree ensembles work as embedded selectors through `SelectFromModel(model, threshold="median")`, carrying the same gain-importance caveat from Chapter 14.6. Held-out permutation importance (`permutation_importance` from `sklearn.inspection`) avoids that bias at the cost of one scoring pass per column per repeat, with zero refitting.
 
 ### All-relevant versus minimal-optimal
 
-This distinction resolves a lot of confused arguments. There are two different goals, and most methods silently pursue one of them:
+Before picking any selector, decide which question you are answering:
 
-- **Minimal-optimal:** the smallest feature set that predicts as well as possible. This is what you want for a production model, and it will drop a feature that carries real information if a correlated sibling already covers it.
-- **All-relevant:** every feature that carries information about the target, redundancy included. This is what you want when the deliverable is understanding—a process engineer wants to know every sensor that has anything to say about excursions, not a parsimonious subset.
+- **Minimal-optimal** finds the smallest set of columns that predicts well. If `chamber_7_pressure_mean` and `chamber_7_pressure_median` carry the same signal, a minimal-optimal selector drops one. This is what you want for a lean production model.
+- **All-relevant** finds *every* column that carries real signal, including correlated siblings. When a process engineer or medical researcher asks "which sensors relate to excursions?", dropping half the correlated sensors hides part of the diagnosis.
 
-Lasso and most wrappers chase minimal-optimal. Methods like Boruta chase all-relevant by comparing each real feature against shuffled shadow copies of the feature matrix and keeping anything that consistently beats the best shadow. Asking for one when you needed the other produces a result that is correct and useless.
+Lasso and standard wrappers pursue minimal-optimal sets. Algorithms like **Boruta** pursue all-relevant sets: they duplicate your feature table, shuffle each copied column into pure noise ("shadow features"), fit a tree ensemble on real plus shadow columns, and keep every real column that consistently beats the strongest shadow feature.
 
 ### The mistake that produced the 0.91
 
-This is the most consequential error in the chapter and it is two lines of code.
+The fab's $4.1 million mistake came down to two lines of code—fitting selection outside cross-validation instead of inside a `Pipeline`:
 
 ```python
 from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import Pipeline
 
-# Wrong. Selection used every label, including the rows it is about
-# to be validated on. The reported score is a measurement of luck.
+# Wrong: selection saw every row's label before cross-validation split the data.
 X_sel = SelectKBest(f_classif, k=50).fit_transform(X, y)
-scores = cross_val_score(GradientBoostingClassifier(), X_sel, y, cv=10)
+leaky_scores = cross_val_score(
+    GradientBoostingClassifier(), X_sel, y, cv=10, scoring="roc_auc"
+)
 
-# Right. Selection is a fitted step, so it belongs inside the fold
-# and only ever sees that fold's training rows.
+# Right: selection runs inside each fold using only that fold's training rows.
+# (No StandardScaler here: neither f_classif nor trees need scaling.)
 pipe = Pipeline([
-    ("scale", StandardScaler()),
     ("select", SelectKBest(f_classif, k=50)),
     ("model", GradientBoostingClassifier()),
 ])
-scores = cross_val_score(pipe, X, y, cv=10)
+honest_scores = cross_val_score(pipe, X, y, cv=10, scoring="roc_auc")
 ```
 
-This is the same rule as Chapter 10's imputer, Chapter 12's scaler, and Chapter 13's target encoder, and it is the rule the whole back half of this book keeps returning to: **anything estimated from data is a fitted parameter, and fitted parameters belong inside the training split.** A feature ranking is estimated from data. It is a fitted parameter. The fact that it produces a list of column names rather than a vector of numbers does not exempt it.
+This is the same rule from Chapter 10's imputer, Chapter 12's scaler, and Chapter 13's target encoder: **anything estimated from data is a fitted parameter and belongs inside the training split.** Choosing which 50 column names survive uses the data just as much as fitting a mean or a regression weight.
 
-One more turn of the screw. If you also tune *how many* features to keep, then `k` is a hyperparameter chosen by looking at validation scores, and the best score over a grid is biased upward even when every individual score is honest. Reporting it as your performance estimate is a smaller version of the same error. The fix is something called "nested cross-validation", where an inner loop picks `k` and an outer loop that never saw the choosing reports the score (an inner grid over `k` inside each of five outer folds). Twenty-five fits where the naive version costs five.
+If you also tune *how many* features `k` to keep, picking the best `k` over a validation grid introduces a smaller upward bias of its own. The clean fix is something called "nested cross-validation", where an inner loop picks the setting (such as `k`) and an outer loop that never saw the choosing grades the result (in this case, a 5-fold grid search over `k` inside each of 5 outer folds):
 
 ```python
 from sklearn.model_selection import GridSearchCV, cross_val_score
 
 inner = GridSearchCV(
-    pipe, {"select__k": [10, 25, 50, 100, 200]},
-    scoring="roc_auc", cv=5,
+    pipe,
+    {"select__k": [10, 25, 50, 100, 200]},
+    scoring="roc_auc",
+    cv=5,
 )
 honest = cross_val_score(inner, X, y, cv=5, scoring="roc_auc")
 ```
 
-That costs 25 fits per candidate value where the naive version costs 5. On the fab's data, simply moving a fixed k=50 selection inside the folds accounted for the whole drop from 0.91 to 0.66; nesting the choice of k on top of that is a smaller second correction, and worth the compute for the same reason.
+For each of the five candidate `k` values, nested CV runs 25 inner fits (5 inner folds × 5 outer folds, plus 5 outer refits = 130 total fits), compared to 5 CV fits per candidate (26 total fits) for naive grid search. Moving fixed `k=50` inside the fold explained the fab's giant drop from 0.91 to 0.66; nesting `k` removes the remaining tuning optimism.
 
 ---
 
-## 15.3 Linear Dimensionality Reduction: PCA, ICA, LDA
+## 15.3 Linear Dimensionality Reduction: PCA, ICA, LDA, PLS
 
-### PCA
+Selection keeps original columns untouched. Sometimes, though, your table has hundreds or thousands of tightly correlated numeric columns—sensor traces, financial curves, image patches—and keeping only a handful throws away real combined signal. That is where **dimensionality reduction** comes in: instead of picking columns, you combine them into a smaller set of new columns.
 
-Principal component analysis finds the orthogonal directions of maximum variance in your data, in order. Equivalently, the first k components give the best possible k-dimensional linear reconstruction of your data under squared error. Mechanically it is the singular value decomposition of the mean-centered feature matrix.
+Linear methods build each new column as a weighted sum—a straight-line recipe—of the original columns. Four linear tools show up repeatedly in practice, and each solves a distinct problem.
+
+### PCA (Principal Component Analysis)
+
+Start with a two-column table so you can see the whole mechanism in your head: 1,000 adults' `height` and `weight`. Plot height on the horizontal axis and weight on the vertical axis. The dots do not fill the whole square; they form a tilted diagonal cigar pointing from bottom-left (short and light) to top-right (tall and heavy). Most of the difference between any two people runs lengthwise along that cigar—roughly "overall body size." Only a narrow wiggle runs sideways across the cigar—roughly "build" (lean versus stocky for your height).
+
+When you want to compress correlated numeric columns into fewer columns while losing as little spread as possible, the workhorse is something called "principal component analysis" (PCA), where you rotate your table's axes to line up with the directions your data actually spreads out along, keep the widest directions, and drop the thin ones (in our two-column example, replacing `height` and `weight` with one blended column like `0.71 * scaled_height + 0.71 * scaled_weight` for "overall size"). Each new axis is called a **principal component**, and every new component sits at a 90-degree angle to the ones before it so no two components repeat the same spread.
+
+Now scale that picture from 2 columns to the fab's 4,000 sensor columns. Suppose those 4,000 columns really reflect 40 underlying physical knobs moving together. PCA mixes all 4,000 columns into 40 uncorrelated "recipe" columns ordered from largest spread to smallest spread, and discards the remaining 3,960 tiny-wiggle recipes. The share of the data's total spread captured by each component is its **explained variance ratio**, which gives you a fast read on your dataset's intrinsic dimension:
 
 ```python
 from sklearn.decomposition import PCA
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
+# Quick diagnostic on training data only: how many components cover 95% of spread?
+X_scaled = StandardScaler().fit_transform(X_train)
+cum_var = PCA().fit(X_scaled).explained_variance_ratio_.cumsum()
+
+# Production usage: always fit scaler and PCA inside the pipeline
 pipe = Pipeline([
     ("scale", StandardScaler()),
     ("pca", PCA(n_components=40, random_state=0)),
@@ -218,118 +244,179 @@ pipe = Pipeline([
 ])
 ```
 
-Four things decide whether PCA helps you.
+Before dropping PCA into a pipeline, check how it interacts with your data and your model:
 
-**Scaling is a modeling decision, not a formality.** Chapter 12 already made this point: variance is in squared units, so unscaled PCA returns components dominated by whichever column has the largest numeric spread. Standardizing first says "treat every feature as equally important a priori." Not standardizing says "features with larger natural spread matter more." Both are defensible positions; neither is a default you get to skip thinking about.
+- **Scaling decides what PCA sees.** Variance is measured in squared units. If one column is revenue in dollars (ranging up to $10 million) and another is conversion rate (0 to 1), unscaled PCA puts almost 100 percent of its spread on revenue and hands you back the revenue column with extra steps. Standardizing first tells PCA to give every column an equal starting vote; skipping standardization says larger natural units should dominate. Make that choice deliberately.
+- **PCA never looks at your target `y`.** PCA only asks "where does `X` spread out most?"—never "what separates good lots from bad lots?" Picture two parallel cigars of dots sitting close together, one red (fraud) and one blue (legitimate), both stretched wide horizontally. The widest spread runs horizontally along both cigars, so Component 1 completely mixes red and blue together! The thin sideways direction separating red from blue has tiny variance, so dropping low-variance components deletes the exact signal your classifier needed.
+- **"Keep 95% of variance" is a compression heuristic, not an accuracy rule.** It works nicely for storage compression or checking how redundant a table is. For supervised ML, pick `n_components` using your downstream cross-validated metric (`GridSearchCV`), because the best predictive count often differs dramatically from the 95% variance point.
+- **PCA is a fitted step.** Fitting PCA on the whole dataset before splitting leaks the distribution of your validation inputs into training. Always keep it inside `Pipeline`.
+- **PCA often hurts tree ensembles and always erases walk-to attribution.** A decision tree asks single-column questions (`pressure > 4.2`). If your real threshold lives on one raw column, rotating all columns into dense 4,000-way blends smears that clean threshold across dozens of components, forcing the tree to spend depth reassembling what it used to read in one split. PCA pairs well with linear models, k-NN, and SVMs; test it skeptically with gradient boosting. And remember the fab: every component is a smoothie of all 4,000 inputs. You cannot un-blend a smoothie to tell a technician which chamber broke.
+- **Row-count cap.** Mean-centered PCA produces at most `min(n - 1, p)` nonzero components.
 
-**PCA is unsupervised, so it has never heard of your target.** The direction of greatest variance carries no guarantee of carrying signal, and the direction that separates your classes can have small variance and get dropped. This is not a hypothetical—it is the standard way PCA fails on classification problems. If your reason for reducing is predictive performance, choose the number of components by the downstream cross-validated metric rather than by a variance threshold.
+Three PCA variants cover the common practical edge cases:
 
-**That makes "keep 95% of the variance" an arbitrary rule.** It is a fine default when the goal is compression or visualization. It is not an answer to "how many components does my classifier want," and the elbow in a scree plot (the plot of how much variance each successive component explains) is a judgment call people read very differently from each other. The cross-validated downstream score is the only selection criterion here with a principled claim on being right.
+- **`TruncatedSVD(n_components=100, random_state=0)`** (from `sklearn.decomposition`) skips mean-centering so sparse matrices stay sparse instead of exploding RAM. Standard for text TF-IDF matrices (term frequency–inverse document frequency, a word-count table weighted so rare informative words count more than common filler words), where it is called latent semantic analysis.
+- **`IncrementalPCA(n_components=40, batch_size=1024)`** fits in small minibatches when the full table will not fit in memory.
+- **`KernelPCA(n_components=40, kernel="rbf")`** handles curved nonlinear structure via a kernel trick, at the cost of an `n × n` matrix that caps how many rows you can feed it.
 
-**It is a fitted transform.** The components are estimated from data, so they go inside the pipeline and inside the fold, exactly like everything else in 15.2. Fitting PCA on all your data and then cross-validating is a quieter version of the fab's mistake—quieter because PCA never looks at `y`, so it leaks the shape of the validation inputs rather than their labels, but still enough to flatter your estimate.
+(For large dense tables where you only ask for a small `n_components`, `PCA`'s default `svd_solver="auto"` automatically switches to a fast randomized approximation.)
 
-Two structural limits worth knowing: PCA returns at most min(n−1, p) nonzero components, and the components are dense linear combinations of every input column.
+### ICA (Independent Component Analysis)
 
-That density has a specific consequence that catches people. **PCA usually hurts tree ensembles when the signal is axis-aligned in your original columns, and it always destroys attribution.** A tree asks axis-aligned questions—is this one column above this one threshold—and if the useful thresholds live on the raw columns, rotating into dense mixtures takes a structure the model exploits well and smears it. The reverse case is real but narrower: when the true boundaries are oblique, rotation helps, which is the entire premise of Rotation Forest. So PCA pairs naturally with linear models, distance-based methods, and anything that assumes an isotropic space, and it is a gamble with gradient boosting.
+PCA asks for directions that are uncorrelated and capture the most spread. Sometimes that is not your problem at all. Imagine two people speaking simultaneously in a room with two microphones placed in different corners. Each microphone records a blended mixture of Voice A and Voice B. Run PCA on the two recordings and it gives you "loudest combined direction" and "quieter perpendicular direction"—both still mixed voices.
 
-Note that this is a different argument from Chapter 12's. There, scaling was pointless for trees because any strictly monotonic transform of a single column produces the same tree. PCA is a rotation *across* columns, which is exactly what that invariance does not cover, so Chapter 12's reasoning predicts no effect where the real answer is that it depends on the geometry of your signal.
+When your columns are physical mixtures of separate sources and you want to un-mix them, you reach for something called "independent component analysis" (ICA), where you search for a linear un-mixing whose output signals are statistically independent of one another rather than merely uncorrelated (in the microphone example, recovering Voice A on channel 1 and Voice B on channel 2).
 
-The variants you will actually reach for:
+```python
+from sklearn.decomposition import FastICA
 
-- **`TruncatedSVD`** for sparse input. It skips the centering step, which is the whole point: centering a sparse matrix makes it dense and can blow up your memory. This is the one to use on TF-IDF (the word-count matrix of a text corpus, weighted so common words count less), where it goes by the name latent semantic analysis.
-- **`IncrementalPCA`** when the matrix does not fit in memory, fit in minibatches.
-- **`KernelPCA`** for nonlinear structure, at the cost of an n×n kernel matrix, which puts a hard ceiling on n.
-- **Randomized SVD**, which `svd_solver="auto"` usually picks for large matrices when you ask for a small number of components, and which approximates the top components far faster than a full decomposition.
+sources = FastICA(n_components=2, random_state=0).fit_transform(X_mics)
+```
 
-### ICA
+In real ML prep, ICA shines on brainwave EEG recordings (separating blink artifacts from brain signal), audio, and overlapping sensor arrays. It is *not* a general-purpose table compressor: ICA outputs have no natural ordering (there is no "Component 1" by variance), arbitrary signs and scales, and it already runs PCA-style whitening underneath. If your goal is simply "fewer columns for a tabular classifier," use PCA or selection, not ICA.
 
-Independent component analysis looks for a linear decomposition into components that are statistically independent and non-Gaussian, rather than merely uncorrelated. It solves a genuinely different problem: separating mixed sources. The canonical example is several microphones recording several speakers, and the canonical real use is EEG and sensor de-mixing.
+### LDA (Linear Discriminant Analysis)
 
-Three practical facts. ICA components come out unordered, with arbitrary sign and arbitrary scale, so there is no "first component" to interpret and no variance ranking to truncate. It requires whitening first, which in practice means PCA runs underneath it anyway. And it is not a general-purpose compressor—if your goal is "fewer columns," PCA is the tool, and ICA is for when you have reason to believe your measurements are mixtures of independent physical sources.
+Remember why PCA failed on those two parallel red and blue cigars? It never looked at the color labels. When you want linear blends that explicitly separate known classes, you can use something called "linear discriminant analysis" (LDA), where you find the straight-line projections that push different classes' centers as far apart as possible while keeping each class tightly clustered around its own center (slicing cleanly sideways *between* the red cigar and the blue cigar instead of lengthwise through both).
 
-### LDA
+```python
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
-Linear discriminant analysis is the supervised counterpart: it finds the directions that maximize between-class separation relative to within-class scatter.
+pipe = Pipeline([
+    ("scale", StandardScaler()),
+    ("lda", LinearDiscriminantAnalysis(n_components=1)),
+    ("model", LogisticRegression()),
+])
+```
 
-The constraint nobody expects is hard and worth memorizing: **LDA can produce at most C−1 components for C classes.** Binary classification gets exactly one dimension. That is sometimes exactly what you want—a single optimally-separating projection—and it is sometimes a surprise that invalidates the plan.
+Watch out for three hard constraints on LDA:
 
-LDA assumes roughly Gaussian classes with equal covariance matrices. It degrades gracefully when that is wrong but it does degrade, and `QuadraticDiscriminantAnalysis` is the version that drops the equal-covariance assumption at the cost of estimating a covariance matrix per class.
+- **Strict component ceiling: at most `min(p, C - 1)` components for `C` classes.** With two classes (excursion vs healthy, fraud vs legitimate), `C - 1 = 1`: LDA can output *at most one column*. With ten product categories, at most nine columns. That is sometimes a wonderfully clean single score, and sometimes a dealbreaker if your downstream model needs more capacity.
+- **Bell-curve and equal-spread assumptions.** LDA works best when each class forms a roughly bell-shaped cloud with similar spread. When classes have very different shapes, `QuadraticDiscriminantAnalysis` relaxes the equal-spread assumption at the cost of estimating a separate covariance matrix per class (requiring more rows per class).
+- **Acronym trap.** In NLP, "LDA" also stands for *latent Dirichlet allocation*, a topic-modeling algorithm with zero connection to linear discriminant analysis.
 
-One naming trap, because it causes real confusion in any conversation that touches text: **LDA also stands for latent Dirichlet allocation**, an unrelated topic model. Same three letters, no relationship.
+### PLS (Partial Least Squares)
 
-### PLS
+What if you want supervised linear blends—like LDA, peeking at your target `y`—but you are predicting a continuous number (like house price or yield percentage), or you have binary classification and want 10 components instead of LDA's 1-component ceiling?
 
-Partial least squares deserves a mention because it is underused and it fills the obvious gap. PCA finds directions of maximum variance in X. PLS finds directions in X that covary with y. It is supervised reduction without LDA's class-count ceiling, it handles p > n comfortably, and it is standard practice in chemometrics—spectroscopy, process analytics—for exactly the shape of problem the fab had. If you want components and you have a target, start here rather than with PCA.
+That gap is filled by something called "partial least squares" (PLS), where you build weighted mixtures of `X` chosen specifically to move together with `y` rather than merely explaining variance inside `X`.
+
+```python
+from sklearn.cross_decomposition import PLSRegression
+
+pls = PLSRegression(n_components=10)
+X_pls = pls.fit_transform(X_train, y_train)[0]
+```
+
+PLS handles `p > n` comfortably (like 4,000 sensors on 1,200 rows) and is a staple in spectroscopy and chemical process analytics for exactly the kind of table the fab had. It works directly for regression and is frequently used with 0/1 binary targets (often called PLS-DA) as a supervised preprocessor. Always fit it inside cross-validation, because peeking at `y` means outside-the-fold fitting leaks labels just like target encoding.
 
 ---
 
 ## 15.4 Non-Linear Methods: t-SNE, UMAP, Autoencoders
 
-This section contains the most widely misapplied tools in the chapter, so it starts with the rule rather than the list.
+Linear methods only rotate, stretch, and project your data along straight lines. Sometimes the real structure in your data is curved or wrapped so tightly that no straight-line shadow can separate it.
 
-**t-SNE and UMAP are visualization tools. Treat an embedding from either as a chart, not as a column.**
+Picture a scatter plot shaped like a target bullseye: red dots clustered in the center, surrounded completely by a donut ring of blue dots. Try drawing any straight line across that page and projecting every dot onto that line (the way PCA or LDA works): the blue dots from the left and right sides of the ring smash right on top of the red bullseye. Or picture a flat sheet of paper with two colored stripes rolled up tightly into a Swiss roll—in 3D space, points from different layers sit right next to each other, even though walking along the paper they are far apart. Separating shapes like these requires bending or unrolling the space, which is what **nonlinear dimensionality reduction** does.
 
-### t-SNE
+The three nonlinear tools you will meet most often—t-SNE, UMAP, and autoencoders—split sharply between **visualization** and **production ML features**. Mixing those two jobs up is one of the most common mistakes in applied ML.
 
-t-distributed stochastic neighbor embedding makes beautiful two-dimensional pictures of cluster structure. It is genuinely useful for that, and nearly every other way people use it is wrong.
+### t-SNE: Seeing High-Dimensional Clusters on a 2D Screen
 
-It cannot be a pipeline step, and this is not a matter of taste: scikit-learn's `TSNE` has no `transform` method. It is fit-and-transform in a single operation, by construction, because the embedding is an optimization over the specific points you gave it. There is no learned mapping to apply to a new wafer lot tomorrow.
+Suppose you have 4,000 sensor columns (or 768 numbers from a text embedding) and you want to *look* at your dataset with your own eyes. Are excursion lots clumping into two distinct failure modes? Did two sensor vendors accidentally split your data into two separate islands? You cannot plot 4,000 axes on a laptop monitor; you need two axes—an `(x, y)` scatter plot.
 
-Three things in a t-SNE plot that look like information and are not:
+A widely used tool for drawing that 2D map is something called "t-SNE" (short for t-distributed stochastic neighbor embedding), where you check which rows sit closest to each other in high-dimensional space and shove points around on a 2D page until close neighbors stay close together (turning 4,000 columns per wafer lot into two chart coordinates you can color by excursion status).
 
-- **Distances between well-separated clusters are not meaningful.** Two blobs far apart on the chart are not more different than two blobs close together. The algorithm optimizes local neighborhoods and is explicitly indifferent to the global arrangement.
-- **Cluster sizes are not meaningful.** t-SNE expands sparse regions and contracts dense ones, so apparent blob area says nothing about how many points or how much spread.
-- **The picture depends heavily on perplexity**, the knob that sets roughly how many neighbors each point pays attention to. The same data at perplexity 5, 30, and 100 can tell visibly different stories. Any claim you make from one t-SNE run should survive several perplexities and several seeds, or you should not make it.
+```python
+from sklearn.manifold import TSNE
 
-### UMAP
+# For plotting and exploration; scikit-learn initializes from PCA by default
+coords_2d = TSNE(n_components=2, perplexity=30, random_state=0).fit_transform(X_scaled)
+```
 
-UMAP is faster, preserves more global structure at default settings, and—unlike t-SNE—does provide a `transform`, so it can technically live in a pipeline. The global-structure advantage is smaller than its reputation: much of it comes from initialization, and t-SNE initialized from PCA closes most of the gap. People do use UMAP embeddings as features, and it sometimes works.
+Because t-SNE produces crisp, dramatic islands on a scatter plot, teams are constantly tempted to save those two coordinates as new feature columns and feed them into a classifier. **Treat a t-SNE embedding as a chart, not as an ML feature column.**
 
-The costs are real. It is stochastic, so the embedding changes with the seed. It is quite sensitive to `n_neighbors` and `min_dist`, which trade local against global structure. And it is non-monotone and uninterpretable, so you have added a column nobody can explain to a production system that now has a new failure mode.
+First, scikit-learn's `TSNE` has no `.transform()` method. It optimizes positions solely for the specific batch of rows you hand it; there is no learned formula to place tomorrow's new wafer lot onto the same map without refitting the whole dataset.
 
-UMAP also has a supervised mode where you pass `y` during fitting. That is a target-derived transform, with all of Chapter 13's target-encoding hazards attached and then some. Fitting it on your full dataset and cross-validating afterward will produce a number that has no relationship to reality. If you use it, it goes inside the fold.
+Second, even as a chart, three visual details in a t-SNE plot look like real measurements and are actually artifacts of the layout algorithm:
 
-### Autoencoders
+- **Gaps between islands mean almost nothing.** Two clusters pushed far apart on the page are not necessarily more different than two clusters sitting side by side. t-SNE focuses on keeping immediate neighbors together and pays little attention to long-range distances.
+- **Cluster area means almost nothing.** t-SNE expands sparse regions and compresses dense ones, so a wide blob does not mean higher variance or more spread than a tight blob.
+- **Perplexity reshapes the picture.** The `perplexity` dial controls roughly how many neighbors each point tries to stay near. Running the exact same table at `perplexity=5`, `30`, and `100` can split one cluster into three or merge separate ones. Never report a visual pattern from a single t-SNE plot without checking that it survives multiple perplexities and random seeds.
 
-An autoencoder is a neural network trained to reconstruct its own input through a narrow bottleneck. The bottleneck activations are a learned nonlinear compression of the input.
+### UMAP: Faster Maps, Tempting Pipeline Trap
 
-Two useful anchors. A linear autoencoder trained with squared error recovers the same subspace as PCA at its global optimum, though its bottleneck units are not the ordered orthogonal components themselves—so the architecture's whole value is in the nonlinearity, and if you are not confident you have nonlinear structure, PCA is cheaper, deterministic, and better understood. And autoencoders are data-hungry in the way neural networks generally are, which makes them a poor fit for the 1,200-row regime where you most want dimensionality reduction. The honest use case is high-dimensional, dense, plentiful data.
+A newer neighbor-mapping algorithm is something called "UMAP" (short for Uniform Manifold Approximation and Projection, installed from the third-party `umap-learn` library), where you build a local neighbor graph across your rows and lay that graph out in 2D or a handful of dimensions so connected neighborhoods stay intact.
 
-The variants matter less than the vocabulary: denoising autoencoders train on corrupted inputs to learn more robust representations, and variational autoencoders regularize the latent space toward a prior and are generative models whose latents happen to be useful.
+```python
+import umap  # from umap-learn
 
-One bonus that is easy to miss: **reconstruction error is itself a feature.** A row the autoencoder cannot reconstruct well is a row unlike its training data, which is a clean anomaly score and a direct callback to Chapter 11's detectors.
+reducer = umap.UMAP(n_components=2, n_neighbors=15, min_dist=0.1, random_state=0)
+coords_2d = reducer.fit_transform(X_scaled)
+```
 
-For images and text specifically, hand-rolled autoencoders have largely been displaced by embeddings from pretrained models, which encode far more than your own dataset could teach. Chapters 16 and 17 take that up where it belongs.
+UMAP runs much faster than t-SNE on large tables and, unlike scikit-learn's `TSNE`, exposes a `.transform()` method—which is why engineers regularly drop it into ML pipelines as a nonlinear replacement for PCA. (Its reputation for preserving global layout far better than t-SNE is partly an initialization effect: once t-SNE starts from PCA, as scikit-learn now does by default, much of that gap narrows.)
+
+Before putting UMAP into a production feature pipeline, weigh what you are signing up for:
+
+- **Stochastic and sensitive.** Changing `random_state`, `n_neighbors`, or `min_dist` shifts the entire coordinate system.
+- **Uninterpretable and non-monotone.** Like PCA—only worse, because there is not even a linear weight table to inspect—a UMAP coordinate cannot tell an engineer or regulator why a row scored high, and small input shifts can move a projected point unpredictably.
+- **Supervised UMAP leaks hard.** Passing `y` into `reducer.fit(X, y)` turns UMAP into a target-derived transform with every leakage hazard from Chapter 13's target encoding. Fit it on the whole table before cross-validation and you can manufacture a fictional 0.99 AUC out of thin air. If you ever test supervised UMAP, keep it strictly inside each training fold.
+
+For 95 percent of tabular ML projects, use t-SNE and UMAP as exploratory scatter plots—to spot clusters, bad labels, or vendor splits—and leave them out of your serving pipeline.
+
+### Autoencoders: Neural Compression Through a Bottleneck
+
+If you genuinely have curved, nonlinear patterns *and* enough rows to learn them, the neural-network approach is something called an "autoencoder", where you train a neural network to squeeze every input row down through a narrow middle layer (the bottleneck) and then reconstruct the original row back out on the far side (turning 4,000 inputs into 32 compressed numbers and trying to rebuild all 4,000 from those 32). If the network can rebuild the inputs accurately from only 32 numbers, those 32 middle-layer values must have captured the real structure of the data.
+
+```python
+import torch.nn as nn
+
+# Minimal PyTorch bottleneck architecture: 4000 inputs -> 32 compressed -> 4000 reconstructed
+autoencoder = nn.Sequential(
+    nn.Linear(4000, 256), nn.ReLU(),
+    nn.Linear(256, 32),   nn.ReLU(),   # bottleneck representation
+    nn.Linear(32, 256),   nn.ReLU(),
+    nn.Linear(256, 4000),
+)
+```
+
+Three practical realities decide whether an autoencoder is worth the effort:
+
+- **Without nonlinearity, you just rebuilt PCA the hard way.** A linear autoencoder trained with squared error lands on the exact same subspace as PCA, except slower, non-deterministic, and without ordered orthogonal axes. Only reach for an autoencoder when you have genuine nonlinear structure and the rows to learn it.
+- **Neural networks are data-hungry.** On 1,200 rows—the fab's table—an autoencoder with thousands of weights will memorize your training set rather than compress it. Autoencoders earn their keep on large, dense datasets (tens or hundreds of thousands of rows, sensor arrays, audio, images).
+- **Reconstruction error doubles as an anomaly feature.** A row the trained autoencoder struggles to reconstruct looks unlike normal training history. That per-row reconstruction error is a direct anomaly score, tying straight back to Chapter 11's outlier detectors. (Two common variants you will hear named: *denoising autoencoders* add noise to inputs during training so the bottleneck learns steadier features, and *variational autoencoders* shape the bottleneck into a smooth probability distribution so you can also generate synthetic examples.)
+
+For images and text specifically, teams rarely train custom autoencoders from scratch anymore; pretrained foundation models already provide far richer embeddings, which Chapters 16 and 17 cover directly.
 
 ---
 
 ## 15.5 Feature Selection for Different ML Algorithms
 
-Selection is not model-agnostic, and most of the bad advice in this area comes from treating it as though it were. Different model families are hurt by different things, so the right amount and kind of selection changes.
+Feature selection depends heavily on which algorithm sits downstream. Different model families break under different kinds of bad columns:
 
-**k-nearest neighbors and other distance-based methods are hurt most by irrelevant features.** Every useless dimension contributes its noise directly to every distance computation, with no mechanism to discount it. These models benefit from aggressive selection more than any other family, and Chapter 11's distance-concentration warning is the same fact wearing a different hat.
+**k-Nearest Neighbors and distance-based models suffer most from irrelevant noise.** Every junk column adds its random differences straight into every Euclidean distance calculation with no way to down-weight it. Aggressive feature selection (or careful scaling plus reduction) helps k-NN and RBF-kernel SVMs more than almost any other family.
 
-**Linear and logistic regression are hurt most by redundancy.** Correlated predictors inflate coefficient variance, which makes coefficients unstable and sometimes flips their signs. Variance inflation factor is the standard diagnostic, with rough alarm thresholds around 5 to 10, and there is an important nuance in what it tells you: multicollinearity damages *coefficient interpretation* much more than it damages *prediction*. If you only need predictions, ridge handles correlated features gracefully without dropping any. If someone is going to read the coefficients and act on their signs and magnitudes, you need to resolve the redundancy.
+**Linear and logistic regression suffer most from redundant columns.** Feed a regression model `square_feet` and `square_meters` together and the math cannot tell whether to put weight `+100` on `square_feet` and `0` on `square_meters`, or `+500` on one and `-400` on the other. Predictions may still look fine (especially with ridge/L2 regularization), while individual coefficients swing wildly and even flip sign. The standard diagnostic is something called the "variance inflation factor" (VIF), where you regress each feature against all the other features and measure how completely the rest of the table can predict it (from `statsmodels.stats.outliers_influence import variance_inflation_factor`; a VIF of 5 means 80% of that column's variance is already explained by other columns, and 10 means 90%). If you only want predictions, ridge handles redundancy calmly; if stakeholders or regulators read the coefficients, prune redundant columns first.
 
-**Tree ensembles tolerate irrelevant features without being free of them.** A tree can ignore a useless column, but it pays to consider it: with `max_features` or `colsample_bytree` below 1, each split is offered a random subset of columns, so a feature matrix that is 95 percent noise means most splits are chosen from mostly-noise candidates. Dilution is a real effect. Trees also split importance between redundant features, which degrades your importance table even when accuracy holds up—a feature that looks unimportant may have two siblings splitting the credit three ways.
+**Tree ensembles tolerate noise better, but still pay two taxes.** A single tree can ignore a useless column, yet random forests and gradient-boosted trees with column subsampling (`max_features` or `colsample_bytree < 1`) hand each split a random slice of columns. If 95 percent of your table is junk, most candidate splits contain mostly junk, diluting tree quality. Redundant columns also split feature-importance credit across siblings—three correlated columns each look modestly important even when the underlying concept drives the whole model.
 
-**Naive Bayes is hurt by redundancy in a specific and nasty way.** It assumes conditional independence and multiplies evidence, so twenty correlated features counting the same fact count it twenty times. Accuracy may survive; calibrated probabilities will not. If you need the probability and not just the ranking, deduplicate.
+**Naive Bayes breaks its probability calibration on redundant columns.** Because Naive Bayes assumes every input column is independent given the class, it multiplies evidence across columns. Pass a customer's salary three times (`salary_usd`, `salary_eur`, `monthly_pay`) and Naive Bayes counts that single fact three times, shoving predicted probabilities toward extreme 0.001 and 0.999 values. Ranking (AUC) may survive while probability calibration collapses. Always deduplicate correlated columns before Naive Bayes.
 
-**Regularized linear models over very wide sparse features frequently need no selection at all.** Millions of text n-grams with L2 regularization is a well-behaved, standard configuration. This is the honest counterexample to the chapter's whole thrust, and the distinguishing feature is that the features are sparse, cheap, and individually tiny in effect.
+**Regularized linear models on wide sparse inputs often need no selection at all.** Millions of sparse text n-grams with L2 regularization work reliably because each column is mostly zero and carries tiny individual weight. That is the honest exception to aggressive pruning.
 
-**Neural networks learn their own representations**, so explicit input selection matters less than in any other family. It is not free either: input dimension drives first-layer parameter count, and parameters need data.
+**Neural networks learn internal combinations on their own**, so manual pruning matters less for accuracy than in k-NN or linear models, though wider inputs still inflate first-layer parameter counts and serving costs.
 
-The operating rule: match the selector to the model's inductive bias (the kind of pattern a model is built to find, linear for lasso, splits for trees), and validate every selection decision with the downstream model you actually intend to ship. A feature set selected by lasso and handed to gradient boosting has been filtered by a linear notion of usefulness, which is a defensible shortcut and an assumption you should know you made.
+Match your selector to the downstream model's inductive bias (the kinds of patterns that model is built to capture—straight-line weights for lasso, axis-aligned thresholds for trees), and always validate the final column set using the actual model you intend to ship. Selecting columns with lasso and handing them to gradient boosting filters your table through a linear lens first—often a reasonable shortcut, as long as you verify it did not drop nonlinear interactions your trees wanted.
 
 ---
 
 ## 15.6 Stability and Interpretability Considerations
 
-### Selection is a fitted parameter, so ask how stable it is
+### Check whether your feature list survives resampling
 
-The lasso's correlated-group behavior from 15.2 has an uncomfortable implication: your feature list is a random variable. Resample your data, rerun your selection, and you get a different list. Teams discover this when last quarter's carefully chosen 30 features and this quarter's carefully chosen 30 features overlap by eighteen, and nobody can explain what changed.
+Remember the lasso's coin-flip behavior on correlated columns: rerun your selection on a slightly different sample of rows and a different sibling wins. Teams regularly discover that last quarter's top 30 features and this quarter's top 30 features only overlap by 18 columns, even though nothing changed in the business.
 
-**Stability selection** is the fix and it is cheap: you rerun your selection on many subsamples and report how often each feature survives, not just whether it did (50 half-samples and a frequency next to every name).
+To see which columns are genuinely solid versus lucky coin-flip winners, use something called "stability selection", where you rerun your selector across many random subsamples of the training data and track how often each column survives (for instance, 50 half-samples with a survival percentage printed beside every column name):
 
 ```python
 from collections import Counter
@@ -342,102 +429,90 @@ for train_idx, _ in splitter.split(X, y):
     kept = l1_pipe.named_steps["model"].coef_[0] != 0
     counts.update(X.columns[kept])
 
-# Report the frequency, not just the names.
-for name, n in counts.most_common(40):
-    print(f"{n/50:.0%}  {name}")
+for name, hits in counts.most_common(40):
+    print(f"{hits / 50:.0%}  {name}")
 ```
 
-Features that survive 90 percent of the time are a different kind of object than features that survive 40 percent of the time, and a selection run that prints only names hides that distinction completely. Report the frequency. It is the most informative single column you can add to a feature-selection writeup, and almost nobody includes it.
+A column surviving 96 percent of resamples behaves very differently from one surviving 38 percent of the time, yet a plain list of selected names hides that gap completely. Equally important: if a column misses the cut, that does not prove it is irrelevant—it may simply be the sibling that lost the coin flip. Avoid reporting a minimal-optimal list as "these 30 factors matter and everything else does not."
 
-The crucial corollary: **a feature's absence from a selected set is not evidence that it is irrelevant.** It may be the sibling that lost a coin flip. Communicating a selection result as "these 30 matter and the rest do not" is a stronger claim than the method supports, and in a fab or a clinic or a credit shop that overclaim has consequences.
+### Select by correlated clusters instead of individual columns
 
-### Select at the level of correlated clusters
-
-The clean way to handle redundancy is to stop pretending correlated features are separate candidates. Cluster the features first, then select clusters, then pick a representative per cluster on grounds you can state—cheapest to serve, easiest to explain, most physically direct.
+Rather than letting a selector fight arbitrarily over near-duplicate columns, group correlated columns into clusters first, decide which clusters matter, and pick one representative per cluster on clear engineering grounds—cheapest to compute, cleanest upstream lineage, easiest for operators to inspect.
 
 ```python
 import numpy as np
-from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
-from scipy.stats import spearmanr
 
-corr = spearmanr(X).correlation
-dist = 1.0 - np.abs(np.nan_to_num(corr, nan=0.0))
+corr = X.corr(method="spearman").fillna(0.0).to_numpy()
+dist = np.clip(1.0 - np.abs(corr), 0.0, 1.0)
 np.fill_diagonal(dist, 0.0)
 Z = linkage(squareform(dist, checks=False), method="average")
 cluster_id = fcluster(Z, t=0.3, criterion="distance")
 ```
 
-This also repairs the importance table. Permutation importance on correlated features understates all of them, because scrambling one column leaves the model able to read the same information off its siblings. Permuting a whole cluster at once gives you the cluster's real contribution.
+Clustering also fixes broken permutation importance. Scrambling `square_feet` alone while `square_meters` sits untouched lets the model read the exact same house size from the sibling, making both look unimportant. Scrambling an entire cluster together reveals the group's true contribution. Teams routinely discover that 400 columns collapse into 60 or 70 clusters, turning an overwhelming selection search into a manageable set of decisions.
 
-A side benefit is a number worth knowing about your own data: how many clusters are there? Teams routinely find that 400 columns are 70 clusters, and that reframes the selection problem from "which 30 of 400" to "which 25 of 70," which is a problem small enough to think about.
+### Interpretability is an operational requirement
 
-### Interpretability is an operational requirement, not a preference
+The fab walked away from a 0.71 PCA model in favor of a 0.74 nine-column model—and would likely have chosen the nine columns even at 0.69—because of what happens *after* a prediction fires.
 
-The fab abandoned a 0.71 for a 0.74 and would plausibly have abandoned it for a 0.69. The reason is in Chapter 14's closing advice: ask what the person on the other end does with the number. A component is not a place a technician can walk to.
+Before choosing reduction over selection, check who consumes the output:
 
-That is the general shape of it. A prediction triggers an action, the action requires knowing *what* to act on, and reduced representations systematically destroy the what. Before you reduce, find out whether the consumer needs attribution:
+- **Queue ranking** rarely requires per-column attribution. Nobody asks why batch 4,418 ranked third in an automated triage queue.
+- **Human investigation** almost always requires attribution. If an alert sends a technician to a machine, a nurse to a patient, or a fraud analyst to an account, they need named inputs they can verify.
+- **Regulated decisions** legally require attribution. Under US consumer lending rules (ECOA / Regulation B), adverse-action notices must state—or disclose the applicant's right to request—specific principal reasons for a credit denial. "Principal Component 14 was low" fails that bar, ruling out opaque reduction in favor of interpretable selection.
 
-- A ranking that routes work to a queue usually does not. Nobody asks why lot 4,418 is third.
-- A flag that sends a specific human to investigate a specific thing almost always does.
-- A decision about a person frequently must, as a matter of regulation. Adverse-action requirements in US consumer lending oblige you to state, or to disclose the applicant's right to request, the specific principal reasons for a denial, and "component 14 was low" is not one of those. The consequence here is that in those domains, selection is available to you and reduction largely is not.
+Monitoring favors selection too. Nine named columns are nine charts an on-call engineer can alert on and trace back to an upstream sensor or table. Forty blended components only tell you that *something* shifted somewhere across 4,000 inputs.
 
-There is also a real monitoring argument for selection over reduction. Nine named features are nine things you can chart, alert on, and explain to the on-call engineer. Forty components are forty quantities whose drift tells you that something moved somewhere.
+### Three practical habits
 
-### Three habits that keep this honest
+**Test against a random and shadow baseline.** Compare your selected 50 columns against 50 random columns, and against a shuffled shadow-feature benchmark (duplicate `X`, shuffle each copy independently, concatenate, fit, and check how many real columns fall below the best shuffled column). If random columns match your selector's score, your selector is adding complexity without signal.
 
-**Keep a null baseline.** Compare your carefully selected 50 columns against 50 columns chosen at random, and against the shadow-feature benchmark—shuffle a copy of each feature and see how many real features rank below the best shadow. If random selection does nearly as well, your selection method is not doing anything and you should know that before you build a process around it.
+**Reselect on a calm cadence.** Feature usefulness drifts as tools wear, recipes change, and customer behavior shifts. Re-running selection quarterly or semiannually catches stale columns; churning your feature list every week creates nonstop revalidation and governance overhead.
 
-**Reselect on a schedule, not continuously.** Feature relevance drifts: tools get replaced, recipes change, customers behave differently. A feature set chosen two years ago is a hypothesis nobody has retested. Quarterly or semiannual reselection catches that. Weekly churn in your feature set is a different problem, because every change is a model you have to revalidate, document, and defend, and a feature set that never holds still cannot be governed.
-
-**Write down what you dropped and why.** A one-line note per removed feature—"redundant with `chamber_7_pressure_std`, correlation 0.94" or "selection frequency 0.22, kept out"—is five minutes now and saves the next person from rediscovering it from scratch. It is also the only defense against the slow re-accumulation that Chapter 14 warned about, where every quarter adds columns and no quarter removes them.
+**Log what you dropped and why.** One line per removed column—"redundant with `chamber_7_pressure_std`, Spearman 0.94" or "survived 22% of stability resamples"—prevents the next engineer from rebuilding the same dead column six months later and stops the silent feature bloat Chapter 14 warned about.
 
 ---
 
 ## Quick Wins: Four Things You Can Do This Week
 
-**Grep for selection outside a pipeline (10 min).** Search your training code for `SelectKBest`, `SelectFromModel`, `RFE`, `PCA`, `fit_transform`, and any hand-rolled "keep the top N by correlation" step. For every hit, ask whether it ran before the data was split. Every one that did is inflating a number somebody is making decisions with. This has a far higher hit rate than teams expect.
+**Grep for selection outside a pipeline (10 min).** Search your training code for `SelectKBest`, `SelectFromModel`, `RFE`, `PCA`, `fit_transform`, and hand-rolled "keep top N by correlation" filters. Every one that runs before `train_test_split` or outside `Pipeline` is inflating your offline metrics.
 
-**Count your clusters (20 min).** Run the hierarchical clustering recipe from 15.6 on your current feature matrix at a correlation distance of 0.3 and print the number of clusters next to the number of columns. The ratio tells you immediately how much of your feature set is duplication, and it is the cheapest useful diagnostic in this chapter.
+**Count your correlation clusters (20 min).** Run the hierarchical clustering snippet from Section 15.6 on your current training matrix at `t=0.3` and compare cluster count against column count. That ratio shows immediately how much of your feature set is pure duplication.
 
-**Add a shadow-feature floor (15 min).** Duplicate your feature matrix, shuffle each copied column independently, concatenate, refit, and read the importances. Every real feature ranking below the best shadow feature is a candidate for deletion. Unlike a `k` you picked, this threshold means something.
+**Add a shadow-feature floor (15 min).** Concatenate a column-shuffled copy of your training features onto `X`, refit your tree model, and inspect importances. Any real column scoring below the strongest shuffled shadow column is an immediate candidate for deletion.
 
-**Print selection frequency instead of selected names (30 min).** Wrap your existing selection step in the 50-subsample loop from 15.6. You will likely find that a third of the features you have been treating as established survive fewer than half the resamples.
+**Print survival frequencies instead of a single list (30 min).** Wrap your current selector in the 50-subsample stability loop from Section 15.6. Expect to find that a noticeable chunk of your "core" features drop out in more than half the resamples.
 
 ---
 
 ## Your Homework
 
-### Exercise 1: Measure Your Own Illusion (Time: ~1 hour, mostly waiting)
+### Exercise 1: Measure Your Own Illusion (Time: ~1 hour)
 
-Take your real model and real data. Compute two numbers. First, the way most code does it: select features once on the full dataset, then cross-validate the model on the selected columns. Second, honestly: put the identical selection step inside a pipeline and cross-validate the whole thing, so each fold selects from its own training rows only. Report both numbers and the gap.
-
-The gap is the amount of performance your current reporting invents. If it is under a point, your feature count is small enough that the multiple-comparisons problem is mild, and that is genuinely useful to know. If it looks like the fab's gap, you have found the single most valuable thing in this chapter and you found it on your own system.
+Take a real model and dataset from your work. Compute two cross-validated scores: first, select your top features once across the entire dataset and then cross-validate; second, put the identical selector inside a `Pipeline` and cross-validate so each fold selects solely from its training rows. Record both numbers and the gap. If the gap is tiny, your feature-to-row ratio is healthy; if it jumps several points, you just caught a fab-sized illusion before it reached production.
 
 ### Exercise 2: Make PCA Argue For Itself (Time: ~1 hour)
 
-Build three pipelines on the same data: your current features, PCA at 95 percent explained variance, and PCA with the component count chosen by cross-validated downstream score. Evaluate all three with nested cross-validation, once with a linear model and once with gradient boosting.
-
-You are looking for two specific results. First, whether the variance-threshold component count and the score-optimal component count agree, because they often differ by a factor of several. Second, whether PCA helps the linear model and hurts the trees, which is what 15.3 predicts and which is much more convincing when it is your own numbers.
+Compare three pipelines on the same dataset using nested cross-validation: your current raw features, PCA keeping 95 percent of explained variance, and PCA with `n_components` tuned on the downstream score. Run all three with a linear model and again with gradient boosting. Check whether the 95-percent variance rule agrees with the best predictive component count, and whether PCA helps the linear model while hurting the trees.
 
 ### Exercise 3: The Walk-To Test (Time: ~45 minutes)
 
-Take the ten highest-scoring rows from your current model and, for each one, write the single sentence you would hand to the person who has to act. Name the thing to look at and the reason to look at it.
-
-Then do it again under whatever reduced representation you are considering—components, embeddings, or a selected subset. If you cannot write the sentence, you have learned which half of this chapter your problem actually needs, and you learned it before you shipped rather than two quarters in.
+Pull the ten highest-scoring predictions from your current model and write one plain sentence per row telling the operator what to check and why. Repeat the exercise using whatever compressed representation you are considering (PCA components, UMAP coordinates, autoencoder latents). If you cannot write a concrete sentence telling an operator where to look, your problem needs selection rather than reduction.
 
 ---
 
 ## Bridge to Chapter 16
 
-That closes Part V, and with it the long run of chapters that assumed your data is a table. Everything from Chapter 10 forward—missing values, outliers, scales, categories, created features, and now the selection of them—has operated on rows and columns of numbers and strings.
+That wraps up Part V and the stretch of chapters where your data already sits cleanly in rows and columns. From Chapter 10 through Chapter 15—missing data, outliers, scaling, categorical encoding, feature creation, and feature selection—every step assumed a table was waiting for you.
 
-Most of Part VI is about data that is not a table yet. An image is a few hundred thousand integers that mean nothing until you know the color space, the EXIF orientation, and what the previous pipeline already did to them. Audio is a waveform whose useful representation depends on what you are listening for. Text is a sequence whose tokenization is itself a modeling decision with consequences downstream of everything.
+Part VI moves to data that does not start as a table at all. An image is hundreds of thousands of integers whose meaning shifts with color space, orientation tags, and file compression. Video is a stream of interdependent compressed frames where seeking one frame decodes thirty. Text and audio have their own structural traps before a single number reaches a model.
 
-The dimensionality lesson carries over directly, which is worth noticing before you get there. A 224×224 RGB image is 150,528 numbers with an intrinsic dimension vastly lower, and essentially all of modern computer vision is a statement about how to find the low-dimensional structure in it. What changes in Part VI is that the reduction is no longer something you bolt on at the end. It is the first thing the pipeline does, and getting it wrong corrupts everything after.
+The intrinsic-dimension lesson carries straight across. A `224 × 224` RGB image holds 150,528 raw numbers whose true structure lives in far fewer dimensions—most of modern computer vision is about extracting that lower-dimensional representation cleanly. What changes in Part VI is timing: turning raw files into honest numerical representations happens at the very front of the pipeline, and getting it wrong corrupts every step downstream.
 
-Chapter 16 starts with images and video, where the file on disk is routinely not the thing you think you loaded.
+Chapter 16 starts with images and video, where the file sitting on disk is routinely not the thing its filename promises.
 
 ---
 
-*P.S. — Somebody should have gone and looked at the chart. It was taped to a pillar near the etch bay, hand-updated, slightly out of date, and it had been quietly solving a piece of the problem for years before a single sensor got exported to the data warehouse. The team that built the 4,000-feature model never saw it, because the data they worked from arrived through a pipeline and the chart was not in the pipeline. Walk the floor. The best feature in the building is frequently already drawn on a wall somewhere, by somebody who never thought to mention it because they assumed everyone knew.*
+*P.S. — Somebody should have walked onto the factory floor and looked at the wall. That hand-updated control chart taped to a pillar near the etch bay had been solving part of the yield problem for years before a single sensor trace landed in the warehouse. The team that built the 4,000-column model never saw it because it wasn't in the database. Walk the floor: the strongest feature in the building is often already taped to a wall by somebody who assumed everyone knew.*
