@@ -16,6 +16,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Categorical variable.** A column whose values are labels drawn from a set (country, merchant, diagnosis code) rather than quantities you can add or average. There is no mean of a country. Chapter 13.
 
+**Codec.** Short for coder-decoder: the compression standard that turns raw video or audio frames into compact bytes on disk and decodes them back, such as H.264, H.265, VP9, or AV1. Chapter 16.
+
 **Cohen's kappa.** Agreement between two labelers measured above what two people guessing would have produced, on a scale where 1.0 is perfect and 0 is chance. Raw agreement flatters; kappa does not. Chapter 7.
 
 **Color space.** The definition of which physical color each channel value maps to. RGB(255, 0, 0) is a different red in sRGB and Adobe RGB, and a model can learn the wrong one. Chapter 16.
@@ -31,6 +33,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **Data acquisition.** Accounting for who collected the data, how, under what agreement, and through which systems it traveled before it reached you. The trouble usually starts before anyone opens the file. Chapter 5.
 
 **Data architecture.** The decisions about where data is stored, in what form, how it moves between systems, and which copy counts as the truth. Every pipe can be fine and the plumbing still be the bug. Chapter 8.
+
+**Data augmentation.** Generating slightly altered copies of training examples on the fly—flips, crops, rotations, lighting jitter—so a model learns the underlying object rather than incidental camera habits. Never augment before splitting or on validation data. Chapter 16.
 
 **Data contract.** A written, versioned agreement between a producing team and a consuming team about what will be delivered, in what shape, at what quality. A rename becomes a negotiation instead of an outage. Chapter 5.
 
@@ -54,6 +58,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Event time, ingestion time, processing time.** Three clocks: when the thing happened in the world, when your system first saw it, and when you got around to it. A model quietly using the wrong one predicts the past. Chapter 18.
 
+**EXIF metadata.** Structured camera tags embedded inside photo files recording capture details—timestamp, GPS coordinates, lens settings, embedded thumbnails, and the Orientation flag that tells apps how to rotate raw pixels upright. Apply orientation before stripping EXIF. Chapter 16.
+
 **Exploratory data analysis.** Looking at a dataset's shapes, ranges, gaps and relationships before you build anything on it, to find out what is in there rather than what the documentation claims. A habit, not a kickoff task. Chapter 6.
 
 **Feature.** One input column a model consumes, usually computed from raw data rather than read straight off it. Chapter 9.
@@ -75,6 +81,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **Ground truth.** The set of labels you decide to treat as correct, the answer key the model is graded against. If the answer key is wrong, the scoreboard is wrong. Chapter 7.
 
 **Hashing trick.** Mapping each category through a hash function into a fixed number of buckets and using the bucket number as the column. Fixed memory regardless of cardinality, at the cost of collisions and interpretability. Chapter 13.
+
+**I-frame, P-frame, B-frame.** The three frame types in compressed video: complete standalone anchor frames (I), forward difference frames (P), and bidirectional difference frames referencing past and future frames (B). Random frame seeking forces decoders to walk back to the nearest I-frame. Chapter 16.
 
 **Imputation.** Replacing a missing value with an inferred one based on an assumption about why it is missing. It does not recover what was lost; it inserts a plausible substitute, and the plausibility rests entirely on the assumption. Chapter 10.
 
@@ -172,6 +180,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Train/serve skew.** The feature values a model learned from and the ones it is fed in production quietly disagreeing: same name, different number. Chapter 9.
 
+**Transfer learning.** Starting from a model already pretrained on millions of general examples and either fine-tuning it or extracting its embeddings for a smaller target task. Requires matching the pretrained model's exact preprocessing contract. Chapter 16.
+
 **Transformation.** Pushing a column through a function that changes its distribution, not just its range, such as a logarithm on claim severity. Scaling moves and stretches a distribution; transformation changes its shape. Chapter 12.
 
 **t-SNE.** Short for t-distributed stochastic neighbor embedding: a nonlinear visualization tool that maps high-dimensional rows onto a 2D scatter plot so close neighbors stay close. Treat its output as an exploratory chart, not as an ML pipeline feature. Chapter 15.
@@ -205,6 +215,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **EDA.** Exploratory data analysis. Chapter 6.
 
 **ETL.** Extract, transform, load: the pipeline shape that moves data from source systems into a warehouse. Chapter 4.
+
+**EXIF.** Exchangeable Image File Format; see EXIF metadata. Chapter 16.
 
 **ICA.** Independent component analysis; see Independent component analysis (ICA). Chapter 15.
 
