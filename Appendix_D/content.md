@@ -98,6 +98,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Intrinsic dimension.** How many independent directions the data actually varies in, as opposed to how many columns it has. The gap between the two is every reduction technique's headroom. Chapter 15.
 
+**Isolation Forest.** An unsupervised anomaly detector that slices data with random splits across random features and scores each row by how few cuts it takes to isolate it. Outliers sit alone and get fenced off fast. Chapter 11.
+
 **Kappa architecture.** Deleting the batch layer and treating everything as a stream, replaying the same log through the same code when you need history. One implementation, one place to fix. Chapter 8.
 
 **k-nearest-neighbors.** About the simplest model there is: to predict for a new row, find the k past rows whose feature values sit closest to it and go with what worked for them. "Closest" is a distance, which is why scaling decides what the model sees. Chapter 12.
@@ -231,6 +233,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **EXIF.** Exchangeable Image File Format; see EXIF metadata. Chapter 16.
 
 **ICA.** Independent component analysis; see Independent component analysis (ICA). Chapter 15.
+
+**IQR.** Interquartile range: the distance between the 25th and 75th percentiles (Q3 − Q1), used for Tukey outlier fences and robust scaling. Chapter 11.
 
 **KS test.** Kolmogorov-Smirnov test: a statistical test for whether two samples came from the same distribution, used for drift detection. Chapter 5.
 
