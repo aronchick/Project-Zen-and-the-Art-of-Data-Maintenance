@@ -150,6 +150,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Partial least squares (PLS).** A supervised linear reduction that builds weighted mixtures of input columns chosen to move together with the target, handling wide tables without LDA's class-count ceiling. Chapter 15.
 
+**Permutation importance.** Measuring a feature's contribution by randomly shuffling its values in a held-out set and recording how much the model's score drops. Unlike tree split-based importance, it does not flatter high-cardinality noise, though correlated columns can split the drop between them. Chapter 14.
+
 **Point-in-time correctness.** Computing each training row's features using only what existed at that row's moment. The rule behind feature stores, rolling windows, and most leakage you will meet. Chapter 9.
 
 **Predicate pushdown.** Applying a filter before the data leaves disk rather than after it lands in memory, using the min and max stored with each chunk. Most of the file never gets read. Chapter 3.

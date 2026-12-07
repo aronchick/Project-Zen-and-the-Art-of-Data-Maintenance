@@ -2,7 +2,7 @@
 
 ## Or: Three Thousand Features and One Good Idea
 
-A B2B software company with about 11,000 accounts and $47 million in ARR wanted to know which customers were going to leave, which is, in the grand scheme of things, a pretty reasonable thing to ask. They had nine people in customer success, a renewal calendar, and no way to decide who to call first.
+A B2B software company with about 11,000 accounts and $47 million in annual recurring revenue (ARR) wanted to know which customers were going to leave, which is, in the grand scheme of things, a pretty reasonable thing to ask. They had nine people in customer success, a renewal calendar, and no way to decide who to call first.
 
 The data team did the modern thing and pointed an automated feature-engineering tool at the event warehouse—accounts, users, sessions, feature events, support tickets, invoices—turned the depth up, and let it run. It produced 3,400 features, with gradient boosting on top hitting 0.83 AUC on a held-out set of past renewals.
 
@@ -16,7 +16,7 @@ Thirty days out, there is no save. The customer has already run a bake-off, alre
 
 At 120 days out, the 3,400-feature model scored 0.58. Coin flip with extra steps.
 
-What finally cracked it was something a CSM said: "Accounts don't die when usage drops. Usage drops because the account already died." Put another way, the account dies when the champion—the one person who fought for the purchase, ran the rollout, and defended the line item—leaves. When they take another job, the renewal is on a countdown that nothing in the product telemetry can see.
+What finally cracked it was something a customer success manager (CSM) said: "Accounts don't die when usage drops. Usage drops because the account already died." Put another way, the account dies when the champion—the one person who fought for the purchase, ran the rollout, and defended the line item—leaves. When they take another job, the renewal is on a countdown that nothing in the product telemetry can see.
 
 Nobody logs "the champion left," but two things nearby are logged. So they built exactly two features:
 
@@ -29,13 +29,13 @@ While they were at it they found the other problem. One of the 3,400 automated f
 
 The postmortem number was $6.2 million: ARR that walked out over two quarters in accounts which, scored by the two-feature model, had been flagged more than 140 days before anyone made a call.
 
-Three thousand four hundred features, generated in an afternoon by a tool didn't get it right. But the two features, generated in a hallway by a person who knew what the job actually was won.
+Three thousand four hundred features, generated in an afternoon by a tool, didn't get it right. But the two features, generated in a hallway by a person who knew what the job actually was, won.
 
 ---
 
 Everything in Part IV was repair. Missing values, outliers, scales, categories—taking the data you were handed and making it safe to model, without lying to the model in the process.
 
-This chapter is the other half of the work. A model can only combine the columns you give it. A gradient-boosted tree is very good at finding interactions (cases where one feature's effect depends on another's value), but only within the space your features span. If nobody ever computed "days since the champion logged in," there is no architecture, no hyperparameter, and no amount of data that recovers it. That column does not exist in the world until a human decides it should.
+This chapter is the other half of the work: feature creation (often called feature engineering, introduced in Chapter 1), where you build new input columns from raw data so a model can see signals that no single source field contains. A model can only combine the columns you give it. A gradient-boosted tree is very good at finding interactions (cases where one feature's effect depends on another's value), but only out of the columns already in front of it. If nobody ever computed "days since the champion logged in," there is no architecture, no hyperparameter (training setting), and no amount of data that recovers it. That column does not exist in the world until a human decides it should.
 
 Which is why feature creation stays valuable in a period where everything else is getting commoditized. Anyone can download the same model your competitor is using. Nobody else has your operators' intuition about what makes a customer, a claim, or a shipment go bad.
 
@@ -57,7 +57,7 @@ Two other sources of rich data are also probably in your organization (more than
 
 **The edge-case log from Chapter 7.** Every "wait, how do I handle *this* one?" that your labelers asked is a place where the phenomenon has structure your features don't capture. A labeling ambiguity and a missing feature are frequently the same fact viewed from two directions.
 
-**Incident postmortems.** When a model was badly wrong and somebody wrote up why, the explanation is nearly always phrased in terms of a factor the model didn't have. That document is a feature request that nobody filed.
+**Incident postmortems.** When a model was badly wrong and somebody wrote up why, the explanation nearly always names a factor the model didn't have. That document is a feature request that nobody filed.
 
 A raw quantity usually means nothing without the context. A $50,000 transaction is unremarkable for one cardholder and an emergency for another. The place domain knowledge most often turns into math is something called "normalization against context", where you express the raw number relative to the reference the domain says matters instead of reading it on its own (in this case, this transaction over this cardholder's own 90-day median, and over their segment's). The same number, a different denominator. You can implement it with as little code as the following:
 
@@ -98,7 +98,7 @@ df["z_own"] = (df["value"] - df["entity_mean_90d"]) / df["entity_std_90d"].repla
 
 That column answers "how unusual is this *for them*," which is almost always the question, and which Chapter 11 argued is the difference between an outlier and an error.
 
-**Volatility features.** The rolling standard deviation of a value—`s.shift(1).rolling("30D").std()`, with the shift for the reason 14.3 explains—is a feature in its own right, and it is often more predictive than the value. Accounts whose usage bounces around are behaving differently than accounts with the same average and a flat line.
+**Volatility features.** The rolling standard deviation of a value—`s.rolling("30D", closed="left").std()`, with `closed="left"` for the reason 14.3 explains—is a feature in its own right, and it is often more predictive than the value. Accounts whose usage bounces around are behaving differently than accounts with the same average and a flat line.
 
 Polynomial and interaction terms belong to this family too (covered in 12.5) and the combinatorial warning there still applies. Build the products the domain suggests; do not generate all of them and hope.
 
@@ -121,7 +121,7 @@ Multiple windows on the same quantity are how you encode acceleration. `count_7d
 
 Now the landmine: A rolling aggregate that includes the current row has leaked.
 
-This is the most common leak in production feature engineering, it is one character wide, and it survives code review constantly:
+This is the most common leak in production feature engineering, it is one argument wide, and it survives code review constantly:
 
 ```python
 # Wrong. The window includes the current row, so every row
@@ -130,11 +130,13 @@ df["mean_7d"] = df.groupby("account")["amount"].transform(
     lambda s: s.rolling("7D").mean()
 )
 
-# Right. Shift first: the window ends before this row exists.
+# Right. Exclude the right edge: the window ends strictly before this row's timestamp.
 df["mean_7d"] = df.groupby("account")["amount"].transform(
-    lambda s: s.shift(1).rolling("7D").mean()
+    lambda s: s.rolling("7D", closed="left").mean()
 )
 ```
+
+For time-based windows on a datetime index, prefer `closed="left"` over `.shift(1)`: shifting slides an older event's value onto the current row's timestamp, so after a 20-day quiet gap a 7-day window wrongly pulls in a stale event from three weeks ago, and two events with the same timestamp still leak into each other. On fixed row-count windows like `rolling(7)`, `closed="left"` and `.shift(1)` agree.
 
 This is Chapter 9's point-in-time correctness in the place where you are most likely to violate it. The rule is the one that chapter gave you: a feature for a row timestamped *t* may only use data that existed strictly before *t*. Not before *t* plus a bit. Before *t*.
 
@@ -162,7 +164,7 @@ For finding candidates rather than guessing, two practical approaches:
 
 **Read a shallow tree.** Fit a depth-3 or depth-4 tree and print it—`export_text(DecisionTreeClassifier(max_depth=3).fit(X, y), feature_names=list(X.columns))` from `sklearn.tree`—then look at which features co-occur along paths. The tree has already done interaction detection for you; the paths it found are crosses worth making explicit.
 
-**SHAP interaction values.** SHAP values, from the `shap` library, split each individual prediction into one contribution per feature so the pieces add up to the prediction; the interaction form does the same for pairs. `shap.TreeExplainer(model).shap_interaction_values(X_sample)` ranks pairs by how much their joint effect exceeds the sum of their individual effects. It's more expensive, but also more rigorous. Use it on a sample; the full computation is quadratic in features.
+**SHAP interaction values.** SHAP values, from the `shap` library, split each individual prediction into one contribution per feature so the pieces add up to the prediction (say, a 0.72 fraud score broken down as +0.30 from transaction amount, +0.15 from device, and −0.05 from account age on top of the baseline); the interaction form does the same for pairs. `shap.TreeExplainer(model).shap_interaction_values(X_sample)` computes a pairwise matrix showing how much each pair's joint effect exceeds the sum of their individual effects. It's more expensive, but also more rigorous. Use it on a sample; the full computation is quadratic in features.
 
 The principled end of this spectrum is factorization machines and the wide-and-deep family, which learn a compact representation of every pairwise interaction rather than requiring you to enumerate them. If you have very high cardinality and a lot of data, that machinery is doing what you would otherwise do by hand, better. Most teams don't need it, and the ones that do usually already know.
 
@@ -209,11 +211,11 @@ The productive posture is to treat automation as a **candidate generator, not a 
 
 A feature is not real because it was clever. It is real when it improves the metric you care about, at the decision horizon you actually have, without leaking.
 
-**Ablation is the only real test.** The name is borrowed from surgery and the procedure is just as blunt: you train the same model with the feature and without it, and read the difference in the metric you care about (in this case, the same model and data with and without the two champion columns). One line per candidate, `cross_val_score(model, X.drop(columns=[f]), y, cv=5, scoring="roc_auc").mean()`, compared against the full-set score. For a small candidate set, leave-one-out tells you what each feature contributes on the margin. For a large one, add-one-in against a fixed baseline is cheaper and answers the question you're actually asking. Either way you get a number, and the number is frequently zero for features everyone was sure about.
+**Ablation is the only real test.** The name is borrowed from surgery and the procedure is just as blunt: you train the same model with the feature and without it, and read the difference in the metric you care about (in this case, the same model and data with and without the two champion columns). One line per candidate, `cross_val_score(model, X.drop(columns=[f]), y, cv=5, scoring="roc_auc").mean()` from `sklearn.model_selection` (use `TimeSeriesSplit()` instead of `cv=5` whenever rows are ordered in time), compared against the full-set score. For a small candidate set, leave-one-out tells you what each feature contributes on the margin. For a large one, add-one-in against a fixed baseline is cheaper and answers the question you're actually asking. Either way you get a number, and the number is frequently zero for features everyone was sure about.
 
 **Test at the horizon you can act at.** This is the lesson of the opening example and it generalizes far past churn. A model evaluated at "time of renewal" and a model evaluated at "120 days before renewal" are different models with different useful features, and only one of them corresponds to a decision anybody can make. Ask what action the prediction triggers, ask how long that action needs, and evaluate there. A model that is accurate too late is a report, not a model.
 
-**Be careful which importance you read.** Gain-based importance, what `model.feature_importances_` returns by default in most gradient-boosting libraries, is biased toward high-cardinality features—a column with many distinct values gets more chances to produce a locally good split, so it accumulates gain whether or not it generalizes. Permutation importance computed on held-out data—`permutation_importance(model, X_test, y_test, scoring="roc_auc").importances_mean` from `sklearn.inspection`—doesn't have that bias and answers a more useful question: how much worse does the model get when this column is scrambled. SHAP gives you direction and per-row attribution on top of that. None of the three tells you anything about causation, and all three get read as if they do.
+**Be careful which importance you read.** Split-based importance—measuring how often a column gets split on or how much error those splits reduce, which is what `model.feature_importances_` returns by default in tree libraries—is biased toward high-cardinality features. A column with many distinct values gets more chances to produce a locally good split, so it accumulates score whether or not it generalizes. Permutation importance computed on held-out data—`permutation_importance(model, X_test, y_test, scoring="roc_auc").importances_mean` from `sklearn.inspection`—doesn't have that bias and answers a more useful question: how much worse does the model get when this column is scrambled. SHAP gives you direction and per-row attribution on top of that. None of the three tells you anything about causation, and all three get read as if they do.
 
 **Run every new feature through the leakage checklist**, in this order, before you get excited:
 
@@ -237,11 +239,11 @@ Two more things to note:
 
 **Ask one operator the bad-feeling question (30 min).** Find the person who works your model's subject matter by hand. Ask what they look at when something feels wrong before they can articulate why. Write down every answer verbatim. You will leave with three to five features, and at least one of them will not exist in any table you currently query.
 
-**Add a ratio against the entity's own history (20 min).** Take your most important numeric column and divide it by that entity's 90-day rolling median, shifted by one. Add it, retrain, measure. This one feature earns its keep more often than any other single suggestion in this chapter.
+**Add a ratio against the entity's own history (20 min).** Take your most important numeric column and divide it by that entity's 90-day rolling median computed strictly before the current row (`closed="left"`). Add it, retrain, measure. This one feature earns its keep more often than any other single suggestion in this chapter.
 
 **Add a second window to something you already aggregate (15 min).** If you have a 30-day count, add a 7-day count and their ratio. You have just given the model acceleration where it previously only had level.
 
-**Grep your feature code for `.rolling(` without `.shift(` (10 min).** Every hit is a candidate point-in-time leak. Check each one against the row timestamp. This has a higher hit rate than anyone expects, including on code that has been in production for years.
+**Grep your feature code for `.rolling(` without `closed="left"` or `.shift(` (10 min).** Every hit is a candidate point-in-time leak. Check each one against the row timestamp. This has a higher hit rate than anyone expects, including on code that has been in production for years.
 
 ---
 
