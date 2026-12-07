@@ -32,9 +32,9 @@ What actually shows up (if you're counting properly):
 | Reprocessing from upstream changes | $25,000 |
 | Opportunity cost of delayed features | $150,000+ |
 | Customer churn from bad predictions | $??? |
-| **Total Actual Cost** | **$280,000+** |
+| **Total Actual Cost** | **$283,000+** |
 
-> **Figure 4.1**: *The Data Cost Iceberg. The $23K visible budget hides $280K+ in actual costs—a 12x multiplier that doesn't show up until you start counting engineer time.*
+> **Figure 4.1**: *The Data Cost Iceberg. The $23K visible budget hides $283K+ in actual costs—a 12x multiplier that doesn't show up until you start counting engineer time.*
 
 That's a 12x multiplier. And that's being conservative.
 
@@ -109,19 +109,19 @@ If you are a mid-size e-commerce company:
 - Runs that need full reprocessing: 3 (6%)
 - Cost per full reprocessing run: $2,400 (compute + engineer time)
 - Monthly cost of reprocessing: $216,000
-- vs total cloud bill: $37k
+- vs total cloud bill: $37K
 
-If you were a consultant hired to "optimize their cloud costs" and found a problem that was 5x their bill, they'd be over the moon. Yet many companies aren't even aware of the pain.
+If you were a consultant hired to "cut their cloud costs" and found a problem that was nearly 6x their bill, they'd be over the moon. Yet many companies aren't even aware of the pain.
 
 ### The Context-Switching Cost
 
-Even worse are the truly *hidden* costs: the cognitive load of context switching.
+Even worse is what context switching does to an engineer's focus.
 
 You have heard the number: 23 minutes and 15 seconds to regain focus after an interruption. It is worth knowing where it actually comes from, because the answer is instructive. Gloria Mark did the underlying work at UC Irvine, but that specific figure comes from an interview she gave in 2006, not from [the paper it usually gets cited to](https://www.ics.uci.edu/~gmark/chi08-mark.pdf)—which found something more surprising, namely that interrupted workers finish their tasks *faster* and pay for it in stress. Her 2005 study is the one with the durable result: people took roughly 25 minutes to get back to an interrupted task, and touched an average of 2.3 other tasks on the way.
 
 Treat that as a live demonstration of this book's argument. A number gets repeated enough times that it stops needing a source, and then it turns up in your slide deck. Every time someone pings your data engineer with "hey, these numbers look wrong," you're not just stealing an hour. You're stealing the hour before and the hour after.
 
-The math gets worse when you realize what context switching actually destroys. When an engineer is deep in building a new feature—holding the data model, the edge cases, the integration points all in working memory—a Slack message about a data discrepancy doesn't just interrupt them. It *evicts* that entire mental model. They have to rebuild it from scratch when they return, assuming they return at all.
+When an engineer is deep in building a new feature—holding the data model, the edge cases, and the integration points all in working memory—a Slack message about a data discrepancy wipes that entire working state clean. They have to rebuild it from scratch when they return, assuming they return at all.
 
 Here's what a single "quick question" about data quality actually costs:
 
@@ -138,13 +138,13 @@ If your data team fields three "the numbers look wrong" questions per day (conse
 
 And that's just the direct time loss. The compounding effect is worse: engineers who never get uninterrupted hours can't do the deep work on systems that would *prevent* these interruptions in the first place. You're paying senior engineer salaries for people to answer "why doesn't this number match that number?" instead of building the validation frameworks that would catch mismatches automatically.
 
-This is why "we'll fix data quality issues as they come up" is such an expensive philosophy. You're not paying for the fix. You're paying for the context switch *into* the fix, the destroyed focus time *around* the fix, and the growing backlog of preventive work that never gets prioritized because everyone's too busy firefighting.
+This is why "we'll fix data quality issues as they come up" is such an expensive philosophy. The fix itself is the cheap part; the real bill is the context switch *into* the fix, the destroyed focus time *around* the fix, and the growing backlog of preventive work that never gets prioritized because everyone's too busy firefighting.
 
 ## 4.3 Infrastructure and Storage: When Bytes Become Budgets
 
 ### The Storage Explosion Problem
 
-But format is only half the battle. The other half is figuring out what you're storing and whether anyone will ever look at it again.
+Chapter 3 showed how the wrong file format inflates storage bills, but format is only half the battle. The other half is figuring out what you're storing and whether anyone will ever look at it again.
 
 Industry research consistently finds that [80% of enterprise data is cold](https://cloudtweaks.com/2025/02/relief-from-data-storage-costs/), untouched for months or years, yet it sits on the same expensive storage as data accessed hourly. One media company had this exact problem:
 
@@ -159,7 +159,7 @@ Industry research consistently finds that [80% of enterprise data is cold](https
 
 They were paying S3 Standard rates ($0.022/GB) for everything. But only 200 TB of raw videos actually needed fast access for on-demand streaming. The rest? Processing artifacts that should have been deleted after job completion. Thumbnails for videos nobody watches anymore. ML datasets from experiments that never made it to production. The entire "might need later" category—the data equivalent of that box in your garage you haven't opened since 2019.
 
-Optimized with proper tiering (cheaper storage classes that trade retrieval speed for price):
+With proper tiering (cheaper storage classes that trade retrieval speed for price):
 
 | Data Type | Size | Right-Sized Tier | Monthly Cost |
 |-----------|------|------------------|--------------|
@@ -172,13 +172,13 @@ Optimized with proper tiering (cheaper storage classes that trade retrieval spee
 | "Might need later" | 100 TB | S3 Deep Archive | $100 |
 | **Total** | **500 TB** | | **$5,170/mo** |
 
-Same data. Half the cost. The 100 TB of processing artifacts—intermediate files from video transcoding jobs—had zero business value and should never have been retained past job completion. Deleting them alone saved $2,200/month. Moving rarely-accessed thumbnails to Glacier saved another $700. The "might need later" bucket moved to Deep Archive at $0.001/GB, dropping from $2,200 to $100.
+Same data. Half the cost. The 100 TB of processing artifacts—intermediate files from video transcoding jobs—had zero business value and should never have been retained past job completion. Deleting them alone saved $2,200/month. Moving rarely-accessed thumbnails to Glacier saved another $720. The "might need later" bucket moved to Deep Archive at $0.001/GB, dropping from $2,200 to $100.
 
-Annual savings: **$70,000**. Implementation time: one afternoon writing lifecycle policies (rules that automatically move or delete objects once they reach a given age).
+Annual savings: **nearly $70,000**. Implementation time: one afternoon writing lifecycle policies (rules that automatically move or delete objects once they reach a given age).
 
 ### The Bandwidth Nobody Budgets
 
-The bill nobody budgets for is something called "egress", where you pay the provider to move data out of a region or off its network, having paid nothing to bring it in. It is a tax you never see coming. But the dollar cost isn't even the real problem. It's the latency tax on every decision your system makes.
+One recurring cloud charge catches almost every team off guard: "egress", where you pay the provider to move data out of a region or off its network, having paid nothing to bring it in. Worse than the dollar bill is the latency tax it puts on every decision your system makes.
 
 The standard pattern:
 
@@ -186,13 +186,13 @@ The standard pattern:
 2. Run ML training in us-west-2 (GPUs available!)
 3. Serve predictions from eu-west-1 (users are there!)
 
-Every byte crossing regions costs money. AWS charges $0.02/GB for cross-region transfer. A company moving 3 TB daily for model training, syncing feature stores (the database that serves a model its input features, the computed columns it predicts from, at prediction time), and aggregating logs burns about $1,800 a month in bandwidth nobody budgeted for.
+Every byte crossing regions costs money. AWS charges $0.02/GB for cross-region transfer. A company moving 3 TB daily for model training, syncing feature stores (the database that serves a model its input features, the computed columns it predicts from, at prediction time; Chapter 9 covers these in full), and aggregating logs burns about $1,800 a month in transfer fees nobody budgeted for.
 
-But what doesn't show up on any invoice is the 70-150ms latency penalty every time data crosses regions. When your fraud detection model needs fresh features from a store 3,000 miles away, that round-trip isn't free. When your recommendation engine waits for user signals to traverse the Atlantic, that's not "network overhead." That's degraded predictions. When your real-time bidding system loses auctions because feature retrieval adds 100ms, that's revenue evaporating.
+What never shows up on an invoice is the 70-150ms latency penalty every time data crosses regions. When your fraud detection model needs fresh features from a store 3,000 miles away, that round-trip costs you. When your recommendation engine waits for user signals to cross the Atlantic, predictions degrade. When your real-time bidding system loses auctions because feature retrieval adds 100ms, revenue evaporates.
 
-The bandwidth costs are a rounding error compared to the decisions you're making with stale data. Or worse, the decisions you're not making at all because the latency budget doesn't allow for the enrichment that would actually matter.
+The bandwidth costs are a rounding error compared to the decisions you're making with stale data, or the decisions you skip altogether because the latency budget leaves no room for the extra features that would actually matter.
 
-This is why data locality isn't a performance optimization. It's an architectural requirement. The question isn't "how do we afford to move this data?" It's "Why are we moving this data at all?" Every cross-region transfer is a confession that you put your compute in the wrong place. The cheapest byte to transfer is the one that never leaves the region where it was created.
+Data locality belongs in the architecture from day one, not in a tuning pass later. Before asking how to afford moving data across regions, ask why you are moving it at all. Every cross-region transfer is a confession that you put your compute in the wrong place. The cheapest byte to transfer is the one that never leaves the region where it was created.
 
 ### Video and Audio: The Special Hell
 
@@ -200,20 +200,20 @@ Multimedia data is where storage costs go exponential.
 
 One minute of 4K video:
 - Raw: ~1.5 GB
-- After processing variants (720p, 1080p, HLS chunks): ~500 MB
+- After processing variants (720p, 1080p, HLS streaming chunks): ~500 MB
 - Thumbnails, previews, metadata: ~50 MB
 - Total per minute: ~2 GB
 
 A platform ingesting 1,000 hours of video per day:
 - Raw storage added per day: 90 TB
 - Raw storage added per month: 2.7 PB
-- Cost to hold one month's ingest at S3 Standard: about **$59,000**
+- Cost to hold one month's ingest at S3 Standard: about **$59,400**
 
-Here's the part people get wrong when they budget this. Storage accumulates. You don't pay $59,000 a year; you pay $59,000 in month one, $118,000 in month two, and roughly **$713,000 in month twelve**, because everything you ingested is still sitting there. The first-year total lands near **$4.6 million**, and year two *starts* at the number year one ended on.
+Storage accumulates, which is what trips up most budgets. You don't pay a flat $59,400 every month; you pay $59,400 in month one, $118,800 in month two, and roughly **$713,000 in month twelve**, because everything you ingested is still sitting there. The first-year total lands near **$4.6 million**, and year two *starts* at the number year one ended on.
 
 Aggressive tiering cuts that substantially, but it does not change the shape of the curve. Only a deletion policy changes the shape of the curve.
 
-This is why sampling strategies matter (Chapter 5). Do you really need to store every frame at full resolution forever?
+This is why sampling and retention strategies matter (Chapters 5 and 16). Do you really need to store every frame at full resolution forever?
 
 ## 4.4 The Metadata and Lineage Crisis
 
@@ -258,7 +258,7 @@ If a company received 12 SARs in one quarter:
 - Total cost: $144,000
 - Investment in proper lineage tooling: $75,000 (and honestly probably much less)
 
-You could make 2x your money back in a single quarter.
+You could make nearly 2x your money back in a single quarter.
 
 ### The Debugging Multiplier
 
@@ -306,7 +306,7 @@ Raw Data → Clean → Transform → Aggregate → Feature → Model → Serve
             API        API        API
 ```
 
-> **Figure 4.2**: *A "simple" pipeline with 14 single points of failure. When the currency API went down for 4 hours, the cascade reached 4 systems deep and cost $180K in lost conversions.*
+> **Figure 4.2**: *A "simple" pipeline with 17 single points of failure. When the currency API went down for 4 hours, the cascade reached 4 systems deep and cost $180K in lost conversions.*
 
 Count them: seven pipeline stages, seven joins and caches hanging off them, three external APIs. Seventeen single points of failure.
 
@@ -361,7 +361,7 @@ What teams should monitor:
 - Are there anomalies in the data? ✗
 - Did downstream systems successfully consume? ✗
 
-The distribution question has a one-line start: `scipy.stats.ks_2samp(last_week[col], today[col])`, a test of whether two samples plausibly came from the same distribution. On big daily samples its p-value hits zero for shifts too small to matter, so alarm on the `.statistic` it returns (the largest gap between the two cumulative distributions, 0 to 1) crossing a threshold you chose, not on the p-value.
+The distribution question has a one-line start: `scipy.stats.ks_2samp(last_week[col], today[col])`, the Kolmogorov-Smirnov test for whether two samples plausibly came from the same distribution (Chapter 5 covers drift tests in detail). On big daily samples, its p-value—the chance of seeing that difference by random luck—drops to zero even for tiny, harmless shifts. Alarm instead on the `.statistic` it returns (a 0-to-1 score of how far apart the two distributions sit, from 0 for identical to 1 for no overlap) crossing a threshold you chose.
 
 Example: A job completed successfully every day for 3 weeks. No errors. No alerts. Also, it was producing empty files due to a filter condition that matched nothing.
 
@@ -394,7 +394,7 @@ The compound interest on data debt:
 | 2 years | 10x |
 | 3+ years | Complete rewrite or live with it |
 
-Some companies literally cannot fix their data problems. The cost of remediation exceeds the value of the data. They're stuck shipping known-bad predictions because fixing the root cause would cost more than the product makes.
+Some companies cannot fix their data problems. The cost of remediation exceeds the value of the data. They're stuck shipping known-bad predictions because fixing the root cause would cost more than the product makes.
 
 ### The Propagation Problem
 
@@ -483,7 +483,7 @@ How to calculate ROI for data quality investments:
 
 **Step 4: Calculate the lift**
 ```
-Annual ROI = (New Business Value - Old Business Value) / Investment Cost
+Annual ROI = (New Business Value - Old Business Value - Investment Cost) / Investment Cost
 ```
 
 **Step 5: Account for hidden costs avoided**
@@ -547,7 +547,7 @@ These look shiny, but wait until fundamentals are solid:
 - Complex methods require clean metadata to be effective
 - (We'll cover when to graduate from simple imputation in Chapter 10)
 
-**2. AutoML Platforms**
+**2. AutoML Platforms** (automated machine learning tools that try models and settings for you)
 - Garbage in, automated garbage out
 - Fix data first, automate second
 - (Chapter 28 covers when AutoML actually makes sense)
@@ -562,7 +562,7 @@ These look shiny, but wait until fundamentals are solid:
 
 ## Quick Wins: Finding Where Your Money Goes
 
-The [CrowdFlower Data Science Report (2016)](https://visit.figure-eight.com/rs/416-ZBE-142/images/CrowdFlower_DataScienceReport_2016.pdf) found that data scientists spend roughly 80% of their time collecting, cleaning, and organizing data. Anaconda's [2020 State of Data Science survey](https://www.anaconda.com/state-of-data-science-2020) showed improvement at 45%, but that's still nearly half your expensive talent doing janitorial work instead of building models. The question isn't whether you have this problem. The question is whether you know how big it is.
+The [CrowdFlower Data Science Report (2016)](https://visit.figure-eight.com/rs/416-ZBE-142/images/CrowdFlower_DataScienceReport_2016.pdf) found that data scientists spend roughly 80% of their time collecting, cleaning, and organizing data. Anaconda's [2020 State of Data Science survey](https://www.anaconda.com/state-of-data-science-2020) showed improvement at 45%, but that's still nearly half your expensive talent doing janitorial work instead of building models. Most teams have some version of this problem; the useful question is how big yours is.
 
 **Calculate your actual number.** Pull your team's calendars and tickets for the last month. Count the hours spent on anything that isn't building or improving models: chasing down data sources, investigating anomalies, fixing upstream breakages, reprocessing failed runs, explaining why numbers don't match. Multiply by the fully-loaded hourly rate. For an eight-person team at $150/hour spending even 40% of their time on data problems, that's $960,000 a year. Your number will be different, but it won't be small.
 
