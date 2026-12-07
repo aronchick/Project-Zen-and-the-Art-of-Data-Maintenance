@@ -42,6 +42,10 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Data drift.** The distribution of the inputs moves while the feature is still computed correctly, such as average transaction size creeping up with inflation. Compare concept drift. Chapter 9.
 
+**Data gravity.** The tendency of large datasets to anchor compute and teams to a single cloud, because moving petabytes out costs too much in egress fees and time. Open formats protect portability; data gravity still taxes the exit. Chapter 8.
+
+**Data lake.** Cheap cloud object storage where structured and unstructured files are dumped in their arrival format to be sorted out later. Without a catalog, schema discipline, and ownership, a lake turns into a swamp. Chapter 8.
+
 **Data quality.** Whether the data is fit for the decision you are about to make with it. Not a property of the file; a property of the file and the decision together. Chapter 5.
 
 **Data type.** The rule a system follows for what a value is and therefore what it may do with it: that a ZIP code is a label to match, not a number to add. Get it wrong and the system does arithmetic on a fact about the world. Chapter 2.
