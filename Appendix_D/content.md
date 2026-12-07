@@ -240,6 +240,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **MCAR, MAR, MNAR.** Missing completely at random, missing at random, missing not at random. Chapter 10.
 
+**MICE.** Multiple Imputation by Chained Equations: cycling through incomplete columns and modeling each one from the others, ideally across multiple imputed copies to reflect uncertainty. Chapter 10.
+
 **MSE.** Mean squared error, the usual training objective for a regression model. Chapter 11.
 
 **OLAP.** Online analytical processing: the scan-and-summarize workload a data warehouse is built for. Chapter 8.
