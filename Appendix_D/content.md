@@ -54,6 +54,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Deep feature synthesis.** Declaring your tables and the relationships between them and letting a tool (Featuretools) apply aggregation primitives across relationships and transform primitives within them, stacking to a chosen depth. It recombines what is logged; it cannot invent what is not. Chapter 14.
 
+**Discretization (binning).** Converting a continuous numeric column into discrete buckets—by equal width, equal count, clustering, or tree splits. Useful for linear models on curved relationships or regulator-readable scorecards, at the cost of introducing artificial cliffs at every cutoff. Chapter 12.
+
 **Egress.** Paying a cloud provider to move data out of a region or off its network, having paid nothing to bring it in. The bill nobody budgets for. Chapter 4.
 
 **Embeddings.** A model turning a text, an image, or a category into a long list of numbers arranged so that similar things land near each other. Entity embeddings do this for categorical values during training. Chapters 3 and 13.
@@ -157,6 +159,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **Rare-category bucketing.** Taking every category below a frequency floor and calling it one explicit rare category. It bounds an unbounded vocabulary and gives unseen categories a home at serving time. Chapter 13.
 
 **Regularization.** Adding a penalty to the training objective for coefficients that grow large, which is how you stop a linear model from fitting noise. The penalty is on magnitude, and magnitude depends on units. Chapter 12.
+
+**Retransformation bias.** The systematic downward error that appears when you train on a log-transformed target and invert predictions with `exp`, which returns the median rather than the mean. Correct it with an analytic variance adjustment or Duan's smearing estimator before summing forecasts. Chapter 12.
 
 **Robust statistic.** A summary a few wild values cannot drag around: the median and the median absolute deviation instead of the mean and the standard deviation. Chapter 11.
 

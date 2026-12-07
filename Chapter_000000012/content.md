@@ -32,7 +32,7 @@ What that one line did is something called "feature scaling", where you change t
 
 The broader move is something called a "transformation", where you push a column through a function—a logarithm, a square root, a bucket assignment—that changes the *shape* of its distribution, not just its range. Scaling can't fix a column whose values pile up near zero and trail off for miles, because stretching a lopsided shape gives you a bigger lopsided shape. Transformation can.
 
-Both happen to the data before the model ever sees it, and both learn something from the data in order to do their job: a mean, a range, a curve parameter. Hold onto that, because the last section of this chapter is entirely about what goes wrong when you forget that what they learned is part of the model.
+Both happen to the data before the model ever sees it, and both learn something from the data to do their job: a mean, a range, a curve parameter. Hold onto that, because the last section of this chapter is entirely about what goes wrong when you forget that what they learned is part of the model.
 
 ---
 
@@ -40,7 +40,7 @@ Both happen to the data before the model ever sees it, and both learn something 
 
 The first thing to get straight is that "should I scale?" has an actual answer, and it depends entirely on how your algorithm consumes the numbers. There are three groups.
 
-**Algorithms that break without scaling.** Anything that computes a distance: k-nearest-neighbors, k-means, hierarchical clustering, DBSCAN, and SVMs with an RBF kernel. All of them share the failure mode we've already talked about—the feature with the widest numeric range becomes the metric, and everything else becomes noise. Also in this group is anything trained by something called "gradient descent", neural networks included, where you start with guessed parameters, measure how wrong the model is (the loss), nudge every parameter a small step in the direction that reduces it, and repeat a few thousand times. The size of that step is the learning rate. When features have wildly different scales, the loss surface becomes a long narrow valley, and gradient descent bounces off the walls instead of running down the floor. You'll see it as slow convergence, or as a learning rate that's simultaneously too large for one feature and too small for another, which no amount of tuning fixes because it's not a learning-rate problem.
+**Algorithms that break without scaling.** Anything that computes a distance: k-nearest-neighbors, k-means, hierarchical clustering, DBSCAN, and SVMs with an RBF kernel (a curved similarity measure built directly on Euclidean distance). All of them share the failure mode we've already talked about—the feature with the widest numeric range becomes the metric, and everything else becomes noise. Also in this group is anything trained by something called "gradient descent", neural networks included, where you start with guessed parameters, measure how wrong the model is (the loss), nudge every parameter a small step in the direction that reduces it, and repeat a few thousand times. The size of that step is the learning rate. When features have wildly different scales, the loss surface becomes a long narrow valley, and gradient descent bounces off the walls instead of running down the floor. You'll see it as slow convergence, or as a learning rate that's simultaneously too large for one feature and too small for another, which no amount of tuning fixes because it's not a learning-rate problem.
 
 **Algorithms where scaling changes the answer in a way people miss.** This is the group that costs the most, because the model still *works*—it just works on a different problem than you think.
 
@@ -52,13 +52,13 @@ PCA has the same disease for the same reason. Principal component analysis takes
 
 Calling out that last point, about as often as you find a k-NN model measuring pounds, you find a `StandardScaler` sitting in front of an XGBoost model, adding a fitted artifact that has to be versioned, shipped, and kept in sync between training and serving—for zero benefit. And while it's not harmful to the math, it IS harmful to the system, because every fitted preprocessing step is another thing that can drift out of sync between your training and serving paths.
 
-So the question isn't "should I scale." It's "does my algorithm use magnitude, distance, or a penalty term?" If yes, scaling is mandatory. If no, scaling is a liability you're carrying for aesthetic reasons.
+Before you scale, ask whether your algorithm uses magnitude, distance, or a penalty term. If yes, scaling is mandatory. If no, scaling is a liability you're carrying for aesthetic reasons.
 
 ---
 
 ## 12.2 Core Scaling Techniques and When to Use Them
 
-There are six standard techniques when scaling data. All six come from `sklearn.preprocessing`, and all six share one interface: `.fit(X_train)` learns the constants, `.transform(X)` applies them, and `.fit_transform(X_train)` does both in one call.
+There are six standard techniques when scaling data. All six come from `sklearn.preprocessing`, and all six share one interface: `.fit(X_train)` learns the scaling constants (for the five that need them), `.transform(X)` applies them, and `.fit_transform(X_train)` does both in one call.
 
 **StandardScaler** (`StandardScaler()`, the cold open's one-liner)—subtract the mean, divide by the standard deviation. Output has mean 0 and standard deviation 1, unbounded in both directions. The default, and with good reason. You should use it when your feature is roughly symmetric and you don't have wild outliers. Note what it does *not* do: it does not make anything normally distributed. A bimodal feature—two humps instead of one—standardized is still bimodal, now centered at zero. People say "normalize" and mean this, and then assume normality they didn't get.
 
@@ -66,9 +66,9 @@ There are six standard techniques when scaling data. All six come from `sklearn.
 
 **RobustScaler** (`RobustScaler()`)—subtract the median, divide by the interquartile range, the spread between the 25th and 75th percentiles. Same idea as StandardScaler, built from statistics that don't care about the tails. When you have outliers you've decided to keep (which, per Chapter 11, is often the right call), this is the scaler that lets you keep them without letting them set the scale for everything else. Underused.
 
-**MaxAbsScaler** (`MaxAbsScaler()`)—divide by the maximum absolute value, output in [-1, 1]. Its one distinguishing property: it doesn't shift the data, so zeros stay zeros and sparse matrices—matrices that are mostly zeros, stored by recording only the nonzero entries—stay sparse. If you're working with high-dimensional sparse data—text features, one-hot encodings at scale—StandardScaler will refuse outright, raising rather than centering a sparse matrix, and the usual workaround of calling `.toarray()` first turns a 2 GB sparse matrix into a 400 GB dense one. Useful, but it risks running a machine out of memory in a hurry. (`StandardScaler(with_mean=False)` is the other workaround: it skips the centering and keeps the matrix sparse, at which point it is doing what `MaxAbsScaler` does with a different divisor.)
+**MaxAbsScaler** (`MaxAbsScaler()`)—divide by the maximum absolute value, output in [-1, 1]. Its one distinguishing property: it doesn't shift the data, so zeros stay zeros and sparse matrices—matrices that are mostly zeros, stored by recording only the nonzero entries—stay sparse. If you're working with high-dimensional sparse data—text features, wide one-hot encodings—StandardScaler will refuse outright, raising rather than centering a sparse matrix, and the usual workaround of calling `.toarray()` first turns a 2 GB sparse matrix into a 400 GB dense one. Useful, but it risks running a machine out of memory in a hurry. (`StandardScaler(with_mean=False)` is the other workaround: it skips the centering and keeps the matrix sparse, at which point it is doing what `MaxAbsScaler` does with a different divisor.)
 
-**Normalizer**—(aka the one people use by accident). Every other scaler on this list works down a *column*, one feature at a time, fit across your rows. `Normalizer()` works across a *row*, scaling each sample to unit norm—dividing the row by its own length so that every row ends up with length 1. It's a completely different operation for a completely different purpose (comparing direction rather than magnitude, standard in text similarity). It is next to `StandardScaler` in the docs, it sounds like the generic option, and if you drop it into a tabular pipeline it will silently erase every feature's magnitude and leave only each row's direction. Check your imports.
+**Normalizer**—(aka the one people use by accident). Every other scaler on this list works down a *column*, one feature at a time, fit across your rows. `Normalizer()` works across a *row*, scaling each sample independently to unit norm—dividing the row by its own length so that every row ends up with length 1 (a row `[3, 4]` has length 5, so it becomes `[0.6, 0.8]`, and `.fit()` learns nothing from the training set). It's a completely different operation for a completely different purpose (comparing direction rather than magnitude, standard in text similarity). It is next to `StandardScaler` in the docs, it sounds like the generic option, and if you drop it into a tabular pipeline it will silently erase every feature's magnitude and leave only each row's direction. Check your imports.
 
 **QuantileTransformer** (`QuantileTransformer(output_distribution="normal")`; the default output is uniform)—map each value to its rank among a thousand quantile landmarks, then to a uniform or normal distribution. This is the heavy artillery: it's immune to outliers by construction, and it will force any input distribution into the output shape you asked for, no matter how ugly the input was. However, it's got fairly large downsides. It discards the *shape* of the distribution and keeps only the ordering, so the distance between two points stops meaning what it used to mean. It needs enough data to estimate quantiles reliably, and it will happily map a value it never saw during training onto the edge of the distribution, which makes its production behavior on new extremes worth testing deliberately.
 
@@ -78,7 +78,7 @@ The practical default: **RobustScaler if you have outliers, StandardScaler if yo
 
 ## 12.3 Handling Skewed Distributions: Modern Transformation Methods
 
-Scaling moves and stretches a distribution, but it does not change its shape. If your feature is heavily right-skewed—and per Chapter 11, most business quantities are—standardizing it gives you a heavily right-skewed feature with mean zero. The skew is untouched, so for a linear model it's the same leverage problem in new units.
+Scaling moves and stretches a distribution, but it does not change its shape. If your feature is heavily right-skewed—and per Chapter 11, most business quantities are—standardizing it gives you a heavily right-skewed feature with mean zero. The skew is untouched, so for a linear model a few extreme rows still pull the fitted line off course, just in new units.
 
 Changing the shape needs a nonlinear transformation.
 
@@ -88,9 +88,7 @@ Changing the shape needs a nonlinear transformation.
 
 **Yeo-Johnson** is Box-Cox extended to handle zeros and negatives: `PowerTransformer(method="yeo-johnson")`, which is also scikit-learn's default, so a bare `PowerTransformer()` gets you the same thing. It's the better default for exactly that reason. Either way the fitted λ is there to read back in `.lambdas_`, and either way the output is standardized by default too, so it is a transform and a scaler in one step.
 
-However, let's take a step back for an important aside.
-
-**If you transform your target variable, your predictions come back on the transformed scale, and naively inverting them is biased.** The target is the column you're trying to predict—the `y` in every `fit(X, y)`—and everything above was about the features, the `X`. Train a model on `np.log(y)`, predict, then call `np.exp()` on the prediction, and you have not estimated the mean of y. You've estimated the *median*. For a right-skewed distribution the mean is above the median, so every single prediction you make is systematically low. This is not a rounding issue: for a log-normal with a moderate variance, the gap is easily 10–20%.
+**If you transform your target variable instead of your features, your predictions come back on the transformed scale, and naively inverting them is biased.** The target is the column you're trying to predict—the `y` in every `fit(X, y)`—and everything above was about the features, the `X`. Train a model on `np.log(y)`, predict, then call `np.exp()` on the prediction, and you have not estimated the mean of y. You've estimated the *median*. For a right-skewed distribution the mean is above the median, so every single prediction you make is systematically low. Take just two claims, $100 and $400: their mean is $250, while averaging their logs and calling `np.exp()` gives $200—the geometric mean, already 20% low. This is not a rounding issue: for a log-normal with a moderate variance, the gap is easily 10–20%.
 
 Fixing it requires a retransformation correction. The analytic form is `exp(μ + σ²/2)`, where σ² is the variance of the residuals on the log scale—`np.exp(pred_log + resid_log.var() / 2)`—and it's right if you're willing to assume log-normal residuals. Duan's smearing estimator doesn't require the assumption and is about four lines of code:
 
@@ -126,7 +124,7 @@ tree = DecisionTreeClassifier(max_leaf_nodes=5).fit(x.reshape(-1, 1), y)
 cuts = np.sort(tree.tree_.threshold[tree.tree_.feature >= 0])
 ```
 
-(`DecisionTreeRegressor` if the target is a number rather than a class.) In credit risk this is standard practice, usually expressed as weight-of-evidence binning with an information-value criterion—each bin gets a score for how sharply it separates the good outcomes from the bad, and the boundaries are chosen to maximize the total—and it's standard because regulators want a scorecard they can read. The `optbinning` library does that optimization: `OptimalBinning(dtype="numerical").fit(x, y).splits`.
+(`DecisionTreeRegressor` if the target is a number rather than a class.) In credit risk this is standard practice, usually expressed as weight-of-evidence binning with an information-value criterion—each bin gets a score for how sharply it separates the good outcomes from the bad, and the boundaries are chosen to maximize the total—and it's standard because regulators want a scorecard they can read. The `optbinning` library solves for those cutoffs: `OptimalBinning(dtype="numerical").fit(x, y).splits`.
 
 Legitimate reasons to bin: your model is linear and the relationship isn't (binning lets a linear model fit a step function through a curve); the domain has real thresholds (a legal drinking age, a tax bracket, a dosing cutoff); you need a regulator-readable scorecard; or you're deliberately coarsening a feature to make it harder to overfit and easier to keep stable across time.
 
@@ -138,7 +136,7 @@ The blunt version: if you're using a tree-based model, you almost never need to 
 
 ## 12.5 Polynomial and Interaction Features
 
-Linear models can't represent "the effect of A depends on B." If your process actually works that way—and business processes constantly do—you either use a model that learns interactions natively or you build them by hand.
+Linear models can't represent "the effect of A depends on B"—for instance, that an extra 500 square feet adds far more to a home's price in Manhattan than in a small rural town. If your process actually works that way—and business processes constantly do—you either use a model that learns interactions natively or you build them by hand.
 
 `PolynomialFeatures(degree=2)` generates every squared term and every pairwise product. It's one line, and with n input features, degree 2 gives you (n+2)(n+1)/2 outputs, counting the originals and the bias column—a column of ones, there to give the model an intercept—it adds by default. Ten features become 66. A hundred features become 5,151. Five hundred features become 125,751, at which point you have more columns than rows and your model is going to memorize the training set with great enthusiasm. `PolynomialFeatures(degree=2, interaction_only=True, include_bias=False)` keeps the originals and the pairwise products and drops the squares and the bias column, which is usually what people actually wanted; it trims those counts to 55, 5,050 and 125,250, which is still a lot.
 
@@ -146,7 +144,7 @@ The generated features are also badly collinear by construction—x and x² move
 
 The alternative that works better in practice is to build the handful of interactions you have a reason to believe in. Price per square foot. Revenue per employee. Debt-to-income. Utilization as a ratio of usage to capacity. Distance divided by time. Every one of these is one line of pandas—`df["price_per_sqft"] = df["price"] / df["sqft"]`—and an interaction that a domain expert would name in a sentence. They're interpretable, they don't explode your feature count, and they routinely outperform a brute-force polynomial expansion because they encode something true rather than something combinatorial (we go into greater depth on this in Chapter 14).
 
-Worth knowing: tree ensembles learn interactions natively, but *inefficiently* for multiplicative relationships. A tree approximates `a × b` with a staircase of axis-aligned splits, and it needs depth and data to get there. So handing a gradient-boosted model an explicit ratio feature often helps a lot, even though the model could theoretically discover it. "Theoretically discoverable" and "discoverable with the data you actually have" are different claims.
+Tree ensembles learn interactions natively, just *inefficiently* for multiplicative relationships. A tree approximates `a × b` with a staircase of one-column-at-a-time splits, and it needs depth and data to get there. So handing a gradient-boosted model an explicit ratio feature often helps a lot, even though the model could theoretically discover it. "Theoretically discoverable" and "discoverable with the data you actually have" are different claims.
 
 ---
 
