@@ -4,7 +4,7 @@
 
 **A model in production started predicting that everyone in Beverly Hills (90210) was exactly 9.02 times more likely to default on loans than people in Manhattan (10001). Turns out, someone forgot to tell the model that ZIP codes aren't actually quantities you can multiply.**
 
-Chapter 1 was philosophy and principles. This chapter is about what data actually *is* - the nuts and bolts that determine whether your pipeline processes information or generates expensive nonsense.
+Chapter 1 was philosophy and principles. This chapter is about what data actually *is*—the nuts and bolts that determine whether your pipeline processes information or generates expensive nonsense.
 
 Data types are like ingredients. You can have the best recipe in the world, but mix up salt and sugar and you're fucked. Unlike cooking, you can't taste-test your model and start over. Well, you can, but it costs $65,000 in compute and your manager starts asking extremely uncomfortable questions about your decision-making process.
 
@@ -49,13 +49,13 @@ Perfectly Structured                                                  Complete C
 
 > **Figure 2.1**: *The Data Structure Spectrum. From perfectly structured SQL on the left to complete chaos (your nephew's crayon drawings) on the right, with the dangerous "semi-structured" DMZ in the middle where JSON and XML pretend to be organized.*
 
-The key insight isn't where your data sits on this spectrum—it's understanding that **structure is a promise that can be broken**.
+Where your data sits on this spectrum matters less than one thing: **structure is a promise that can be broken**.
 
-That CSV file? It promises columns will align. That promise gets broken every time someone opens it in Excel and saves it with "helpful" formatting. That JSON API? It promises a consistent schema (the declared list of which fields show up and what type each one is). That promise gets broken when the upstream team "just adds a field real quick." That SQL table? It promises type safety. That promise gets broken when someone creates a VARCHAR(MAX) column called "misc_data" because they didn't want to think about schema design.
+That CSV file? It promises columns will align. That promise gets broken every time someone opens it in Excel and saves it with "helpful" formatting. That JSON API? It promises a consistent schema (the declared list of which fields show up and what type each one is). That promise gets broken when the upstream team "just adds a field real quick." That SQL table? It promises type safety. That promise gets broken when someone creates an unbounded text column (`VARCHAR(MAX)`) called "misc_data" because they didn't want to think about schema design.
 
 ## 2.3 The Four Horsemen of "Structured" Data Failure
 
-Data doesn't just fail; it actively conspires against you. The obviously unstructured mess? That's honest. Respectable, even. It walks in looking like a dumpster fire and delivers exactly the dumpster fire you expected. 
+Data actively conspires against you. The obviously unstructured mess? That's honest. Respectable, even. It walks in looking like a dumpster fire and delivers exactly the dumpster fire you expected. 
 
 No, it's the *clean* data. The data that shows up in a pressed suit, shakes your hand, passes every validation check, and then three months later you discover it's been counting 'California' and 'CA' as two different states THE ENTIRE TIME.
 
@@ -63,7 +63,7 @@ When do these horsemen attack? They strike at every stage of your ML pipeline: d
 
 ### Horseman 1: The Structural Lie (Syntactic Failure)
 
-This is the most basic betrayal. The data claims to be CSV, JSON, or XML, but it fundamentally violates the syntax of that format. Your parser doesn't even get to the content; it just dies.
+This is the most basic betrayal. The data claims to be CSV, JSON, or XML, but it violates the syntax of that format. Your parser doesn't even get to the content; it just dies.
 
 **The tell:** Your script errors out immediately with a `ParserError`, `JSONDecodeError`, or similar before you can even inspect the data.
 
@@ -74,10 +74,10 @@ product_id,user_id,rating,review_text
 101,45,5,"This product is "great," I love it!"
 102,48,4,"Good value for the price.
 Note: User bought on sale."
-103,51,1,Worst purchase ever.
+103,51,1,Worst purchase ever, broke on day one, returning it.
 ```
 
-This isn't a CSV; it's a trap. The first data row has an unescaped quote that breaks the string. The second row contains a newline character in the middle of a field, making the parser think it's a new record. The third row doesn't have quotes at all. It's chaos masquerading as columns.
+This isn't a clean CSV; it's a trap. The first data row has an unescaped quote that terminates the field early and turns the comma after "great" into an extra column. The second row puts a newline inside a field, making any line-by-line parser think it's a new record. The third row leaves out quotes around a review full of commas, splitting one sentence across three columns. It's chaos masquerading as columns.
 
 ### Horseman 2: The Type Trap (Semantic Failure)
 
@@ -105,7 +105,7 @@ The model now learns that a user from Beverly Hills (90210) is quantitatively 9x
 
 ### Horseman 3: The Semantic Sinkhole (Value Failure)
 
-You've done it. The structure is perfect. The types have been meticulously cast to `category`, `datetime`, and `bool`. (`category` is pandas' type for a column that takes a small fixed set of values: it stores each distinct value once and the rows as small integer codes pointing at it.) You are a data wizard.
+You've done it. The structure is perfect. The types have been carefully cast to `category`, `datetime`, and `bool`. (`category` is the type used by pandas—the Python library most tabular data work happens in—for a column that takes a small fixed set of values: it stores each distinct value once and the rows as small integer codes pointing at it.) You are a data wizard.
 
 And yet, your data pipeline still delivers garbage. Why? Because while the types are correct, the *values themselves* are logically impossible.
 
@@ -140,9 +140,9 @@ Your strict parser ends up being so brittle that it either breaks on valid input
 "My order #G451-B was late. I'd rate the experience a 2/10. Please call me at 555-0123."
 ```
 
-You write a regex to capture this:
-```
-Order: #([A-Z0-9\-]+), Rating: (\d/10), Phone: (\d{3}-\d{4})
+You write a regular expression (regex) to capture this:
+```python
+re.search(r"order #([A-Z0-9-]+).*?(\d+/10).*?(\d{3}-\d{4})", msg)
 ```
 
 Your parser works perfectly on that one message. Then it encounters:
@@ -157,7 +157,7 @@ By forcing a rigid schema onto conversational text, you've created a system that
 
 The key to dealing with unstructured data is a microcosm of your overall data strategy: **Start with what you're going to DO with what you're collecting.**
 
-This principle challenges the common instinct to immediately structure and normalize all incoming data. Instead, it advocates for a pragmatic approach: only invest effort in structuring data when you have a clear, immediate use for it.
+Most teams' first instinct is to structure and normalize every incoming byte. Don't. Only spend the effort to structure data when you have a clear, immediate use for it.
 
 ### The Hospital Records Lesson
 
@@ -194,7 +194,7 @@ Before you structure anything, run this calculation:
 | Scanned PDFs         | $$$$         | Weeks           | 50%                | High        |
 | Doctor's Handwriting | $$$$$        | Months          | Prayer             | ∞           |
 
-If the equation doesn't turn out to be ROI positive, it's **perfectly acceptable** - even preferable—to leave data in its raw, unstructured form until you actually need it. Add some metadata about the ingestion (data about the data: where it came from, when, in what format) and a pointer to the raw form, and you're already on a successful path.
+If the equation doesn't turn out to be ROI positive, it's **perfectly acceptable**—even preferable—to leave data in its raw, unstructured form until you actually need it. Add some metadata about the ingestion (data about the data: where it came from, when, in what format) and a pointer to the raw form, and you're already on a successful path.
 
 ### An E-Commerce Example: Selective Structure
 
@@ -236,7 +236,7 @@ Type conversion failures come in five recognizable patterns. Learn them and you'
 
 The fundamental error: treating identifiers as quantities.
 
-When you load a ZIP code column and let pandas (the Python library most tabular data work happens in) do something called "type inference", where you let the library guess each column's type from what the values look like, it sees five digits and thinks "integer." Mathematically, 90210 is now a number you can add, subtract, multiply, and divide. The model learns that Beverly Hills is 9.02 times "more" than Manhattan (10001). More what? Doesn't matter. The math works, so the model uses it.
+When you load a ZIP code column and let pandas do something called "type inference", where you let the library guess each column's type from what the values look like, it sees five digits and thinks "integer." Mathematically, 90210 is now a number you can add, subtract, multiply, and divide. The model learns that Beverly Hills is 9.02 times "more" than Manhattan (10001). More what? Doesn't matter. The math works, so the model uses it.
 
 The fix requires understanding what ZIP codes actually ARE: categorical labels—values that name a group rather than measure a quantity—that happen to be written with digits. They have no quantitative relationship to each other. 90210 isn't "bigger" than 10001 in any meaningful sense.
 
@@ -272,7 +272,7 @@ The failure mode: your parser tries to be helpful by guessing formats. It guesse
 
 Phone numbers look like numbers. They're not. They're strings with specific formatting conventions that vary by country, carrier, and the mood of whoever entered the data.
 
-The damage lands in three predictable places. Leading zeros vanish the moment anything infers a numeric type, so the London number `020 7946 0958` loses the `0` that identifies the city. Excel renders long digit strings in scientific notation, and past fifteen significant digits it stops storing them exactly at all—which is why account numbers and IMEIs come back from a spreadsheet round-trip with trailing zeros that were never in the original. And loose parsers truncate instead of failing: JavaScript's `parseInt("+1-555-012-3456")` returns `1`, because it reads digits until it hits something that isn't one and hands back whatever it has.
+The damage lands in three predictable places. Leading zeros vanish the moment anything infers a numeric type, so the London number `020 7946 0958` loses the `0` that identifies the city. Excel renders long digit strings in scientific notation, and past fifteen significant digits it stops storing them exactly at all—which is why 16-digit account numbers and SIM card IDs come back from a spreadsheet round-trip with trailing zeros that were never in the original. And loose parsers truncate instead of failing: JavaScript's `parseInt("+1-555-012-3456")` returns `1`, because it reads digits until it hits something that isn't one and hands back whatever it has.
 
 None of these throw. Your contact list is now unusable and nothing in your logs says so.
 
@@ -287,7 +287,7 @@ phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)  # '+442
 
 ### The Category Explosion
 
-This one's subtle. You have a "category" column with clean categorical data, so you one-hot encode it for your model: `pd.get_dummies(df["category"])`, one new 0/1 column per distinct value, because a model can't multiply the word "Electronics." Except the data isn't clean. It contains "Electronics", "electronics", "ELECTRONICS", "Electronic", "Electroncs" (typo), and " Electronics" (leading space).
+This one's subtle. You have a "category" column with clean categorical data, so you one-hot encode it for your model—`pd.get_dummies(df["category"], dtype=int)`, one new 0/1 column per distinct value, because a model can't multiply the word "Electronics" (Chapter 13 covers categorical encoding in full). Except the data isn't clean. It contains "Electronics", "electronics", "ELECTRONICS", "Electronic", "Electroncs" (typo), and " Electronics" (leading space).
 
 After encoding, you have six separate binary columns for what should be ONE category. Your model learns that products with leading spaces in their category are completely different from products without. It's fitting noise.
 
@@ -307,7 +307,7 @@ Also check the uniqueness ratio: `df.nunique() / len(df)`, one number per column
 
 ### Step 2: Find Hidden Numbers in String Columns
 
-Examine every column typed as string/object. Try converting each to numeric. If the conversion succeeds without errors, you've found a number hiding as text. `pd.to_numeric(df[col], errors="coerce")` turns every value that won't parse into NaN, so `.notna().mean()` on the result is the fraction of the column that was secretly numeric: near 1.0 is a number in disguise, near 0 means leave it alone.
+Examine every column typed as string/object. Try converting each to numeric. If the conversion succeeds without errors, you've found a number hiding as text. `pd.to_numeric(df[col], errors="coerce")` turns every value that won't parse into NaN (pandas' marker for a missing value), so `.notna().mean()` on the result is the fraction of the column that was secretly numeric: near 1.0 is a number in disguise, near 0 means leave it alone.
 
 This happens constantly with data imported from CSVs or JSON where everything comes in as strings. Revenue figures, quantities, prices—all sitting there as text, unable to be aggregated or compared.
 
@@ -319,7 +319,7 @@ Dates stored as strings can't be sorted chronologically, can't have durations ca
 
 ### Step 4: Expose Fake Booleans
 
-Check string columns for boolean indicators: "true/false", "yes/no", "y/n", "1/0", "t/f". If a column contains ONLY these values (`df[col].astype(str).str.lower().isin(["true", "false", "yes", "no", "y", "n", "t", "f", "1", "0"]).all()`), it should be a proper boolean type, not a string.
+Check string columns for boolean indicators: "true/false", "yes/no", "y/n", "1/0", "t/f". If a column contains ONLY these values (`df[col].astype(str).str.strip().str.lower().isin(["true", "false", "yes", "no", "y", "n", "t", "f", "1", "0"]).all()`), it should be a proper boolean type, not a string.
 
 Remember: the string "false" evaluates to True in a boolean context. This single fact has caused more fraud detection failures than any sophisticated attack.
 
@@ -343,7 +343,7 @@ For categorical columns, count the unique values—the column's *cardinality*. `
 
 When you find type problems, fix them with intention, not automation. Each type requires a different approach:
 
-**Categorical conversions** (IDs, ZIP codes, SKUs): Always convert through string first to preserve leading zeros and formatting, then to category type for memory efficiency: `df["zip_code"].astype(str).astype("category")`.
+**Categorical conversions** (IDs, ZIP codes, SKUs): Read them as strings at load time so leading zeros survive (once pandas parses `"02138"` as an integer, `.astype(str)` won't bring the zero back unless you pad it with `.str.zfill(5)`), then convert to category type for memory efficiency: `df["zip_code"].astype(str).astype("category")`.
 
 **Numeric conversions** (prices, quantities, measurements): Strip non-numeric characters before conversion. Use error handling that surfaces bad data as NULL rather than crashing—you need to SEE what didn't convert. `pd.to_numeric(df["price"].str.replace(r"[^\d.\-]", "", regex=True), errors="coerce")` does both; then go look at the rows that came back NaN.
 
@@ -363,7 +363,7 @@ Your confidence will be appropriately destroyed.
 
 **1. Never Trust File Extensions (2 minutes)**
 
-File extensions lie. That ".csv" might be Excel, that ".json" might be malformed XML, and that ".xlsx" might be a ZIP file someone renamed.
+File extensions lie. That ".csv" might be Excel, that ".json" might be malformed XML, and that ".parquet" might be a gzipped CSV someone renamed.
 
 Before you try to parse anything, read the first 1024 bytes (`with open(path, "rb") as f: head = f.read(1024)`) and check the actual file signature. ZIP files (including Excel) start with "PK". PDFs start with "%PDF". PNGs have a distinctive binary header. Parquet files start with "PAR1".
 
@@ -414,7 +414,7 @@ You will find at least two.
 
 ## Bridge to Chapter 3
 
-Data types seem boring until they're not. The difference between a ZIP code as a number and a ZIP code as a category is the difference between a working model and a $4.2M toilet paper order.
+Data types seem boring until they're not. The difference between an identifier as a number and an identifier as a category is the difference between a working model and a $4.2M toilet paper order.
 
 You now understand that a ZIP code isn't a number and a date isn't a string. But here's the next layer of betrayal: even when your types are *perfect*, the *format* you store them in can lie about what's inside. Chapter 3 is about how JSON pretends numbers are numbers (they're not), why that "simple CSV" is anything but, and why Parquet might save your analytics team's sanity.
 
