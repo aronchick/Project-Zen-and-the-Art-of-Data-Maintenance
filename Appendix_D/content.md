@@ -36,6 +36,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Data augmentation.** Generating slightly altered copies of training examples on the fly—flips, crops, rotations, lighting jitter—so a model learns the underlying object rather than incidental camera habits. Never augment before splitting or on validation data. Chapter 16.
 
+**Data-centric AI.** Holding the model steady and spending your effort systematically improving the data it learns from, instead of holding the data fixed and swapping in cleverer models (the model-centric default). Chapter 1.
+
 **Data contract.** A written, versioned agreement between a producing team and a consuming team about what will be delivered, in what shape, at what quality. A rename becomes a negotiation instead of an outage. Chapter 5.
 
 **Data drift.** The distribution of the inputs moves while the feature is still computed correctly, such as average transaction size creeping up with inflation. Compare concept drift. Chapter 9.

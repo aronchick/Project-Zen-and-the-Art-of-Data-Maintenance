@@ -28,7 +28,7 @@ In March 2021, [Andrew Ng](https://www.andrewng.org/) gave [a talk](https://www.
 
 And I'm going to be super honest with you: we (the ML community) got drunk on model architectures. It's like we were teenagers who just discovered guitar effects pedals and microphone distortion. "Sure, I can barely play three chords, but check out this SICK SOUND!" Meanwhile, the data—the actual music—sounds like a cat walking across a piano.
 
-Ng's revolutionary insight was basically: "Hey folks, maybe we should tune the guitar first?"
+Ng's grand insight was basically: "Hey folks, maybe we should tune the guitar first?"
 
 That is the whole of *data-centric AI*, stripped of its branding: hold the model steady and spend your effort systematically improving the data it learns from. *Model-centric* is the reverse, and it was the field's default for a decade: hold the data steady and keep swapping in cleverer models.
 
@@ -52,17 +52,17 @@ Many years ago (well 2009, but in AI world that's like last century) Alon Halevy
 
 Think of it like cooking. You can't make a bad ingredient good by using more of it. A ton of rotten tomatoes doesn't make better sauce than a handful of good ones. It just makes more bad sauce. And now your kitchen smells weird.
 
-Here's what that looks like in practice:
+In practice, that plays out in three ways:
 
 **Quality compounds, quantity plateaus.** You know that feeling when you're debugging code and you fix one thing and suddenly five other things start working? Data quality is like that, but in reverse for bad data. One mislabeled example teaches your model wrong. Or breaks your pipeline. Or remains hidden for months and months until finally something goes wrong and you go back and question how this ever worked.
 
-Those wrong outcomes affect how it interprets other examples. Those misinterpretations affect your confidence scores. Those confidence scores affect your active learning. Before you know it, you're in an ML debt spiral, and you're explaining to your VP why the model thinks all dogs are cats on Tuesdays.
+Those wrong outcomes affect how it interprets other examples. Those misinterpretations skew how sure the model thinks it is (its confidence scores). Those skewed confidence scores corrupt active learning—the loop where a model picks which unlabeled examples a human should label next (Chapter 7). Before you know it, you're in an ML debt spiral, and you're explaining to your VP why the model thinks all dogs are cats on Tuesdays.
 
 > **Figure 1.2**: *The ML Debt Spiral. One mislabeled example teaches wrong patterns → affects confidence scores → corrupts active learning → compounds into systemic bias. Breaking the cycle requires going back to the source.*
 
 **Small datasets are your friends (really!).** Take an industrial telemetry team producing 600,000 readings every second. What the model actually needed was about 10,000 single data points, every 10 minutes. The rest was very expensive random noise that took forever to process and made the cloud bill look like a phone number.
 
-There is a formal version of this. ["Beyond neural scaling laws: beating power law scaling via data pruning"](https://arxiv.org/abs/2206.14486) (Sorscher et al., NeurIPS 2022) showed that if you can rank your training examples by how much each one teaches, throwing the useless ones away beats the power-law scaling everyone budgets around. More data has a predictable, disappointing return curve. *Better-chosen* data does not.
+There is a formal version of this. ["Beyond neural scaling laws: beating power law scaling via data pruning"](https://arxiv.org/abs/2206.14486) (Sorscher et al., NeurIPS 2022) showed that if you can rank your training examples by how much each one teaches, throwing the useless ones away beats the slow, diminishing-returns curve of power-law scaling everyone budgets around. More data has a predictable, disappointing return curve. *Better-chosen* data does not.
 
 **Debugging is actually possible.** With 10,000 examples, when something goes wrong, you can actually look at the data. With 10 billion? Good luck. You'll be sampling and praying, which is basically the ML equivalent of "thoughts and prayers"—heartfelt but ineffective.
 
@@ -79,7 +79,7 @@ What was in there would make you weep:
 - Product photos included mannequins that were sometimes more prominent than the actual product
 - One enterprising annotator had labeled all blue items "electronics," because electronics are usually blue, right?
 
-Three weeks of cleaning followed. Just cleaning. No fancy algorithms, no TPUs (Tensor Processing Units), no sacrifice to the ML gods. Same ResNet-50 that PyTorch gives you out of the box.
+Three weeks of cleaning followed. Just cleaning. No fancy algorithms, no TPUs (Tensor Processing Units—specialized AI chips), no sacrifice to the ML gods. Same ResNet-50 that PyTorch gives you out of the box.
 
 Result? 89% accuracy.
 
@@ -95,7 +95,7 @@ The investigation revealed:
 - Internal brainstorming documents somehow made it into the "ground truth" dataset (the examples the model is told to treat as correct)
 - The model learned to be creatively optimistic rather than factually accurate
 
-The fix? Three engineers spent two weeks cleaning the training data. No model changes, no additional compute. Customer satisfaction scores jumped 40%. The lesson: Even in the age of foundation models (the giant pretrained models everyone now builds on), garbage in still equals garbage out—it's just more eloquent garbage now.
+The fix? Three engineers spent two weeks cleaning the training data. No model changes, no additional compute. Customer satisfaction scores jumped 40%. The lesson: even with foundation models (the giant pretrained models everyone now builds on), garbage in still equals garbage out—it's just more eloquent garbage now.
 
 ## 1.2 The "Garbage In, Garbage Out" Principle: A Modern Horror Story
 
@@ -103,7 +103,7 @@ The fix? Three engineers spent two weeks cleaning the training data. No model ch
 
 The phrase ["Garbage In, Garbage Out"](https://en.wikipedia.org/wiki/Garbage_in,_garbage_out) shows up in print as early as 1957, in a newspaper piece about Army mathematicians, back when computers were the size of refrigerators and programmers wore ties. Back then, GIGO was simple: put in 2+2=5, get out wrong answers. Today? Not quite so deterministic.
 
-Today's garbage is sneaky. It's like that roommate who seems clean but is secretly leaving dirty dishes in the sink because they are "soaking." Or worse, they are putting them under the bed, and you do not find out about them until the local raccoons are setting up a nest in your attic. Your model looks great, validates beautifully, and then face-plants in production because it learned that all pictures taken of arctic huskies happen to have snow in the background, so you didn't build a wolf detector, you built a snow detector (true story from ["Why Should I Trust You?" Explaining the Predictions of Any Classifier](https://arxiv.org/pdf/1602.04938)).
+Today's garbage is sneaky. It's like that roommate who seems clean but is secretly leaving dirty dishes in the sink because they are "soaking." Or worse, they are putting them under the bed, and you do not find out about them until the local raccoons are setting up a nest in your attic. Your model looks great, validates beautifully, and then face-plants in production because it learned that all the wolf pictures happened to have snow in the background (while the husky pictures didn't), so you didn't build a wolf detector, you built a snow detector (true story from ["Why Should I Trust You?" Explaining the Predictions of Any Classifier](https://arxiv.org/pdf/1602.04938)).
 
 ### The COVID-19 Diagnosis Disaster: A Masterclass in What Not to Do
 
@@ -150,7 +150,7 @@ People combined datasets like they were making trail mix. "Let's take some data 
 
 Amazon started building it in 2014 and trained it on the previous decade of resumes. Sounds reasonable, right? Except tech hiring from 2004 to 2014 skewed heavily male. The model learned that "women" or "women's" was a negative signal. It downranked graduates from women's colleges. The team spotted the problem in 2015, couldn't guarantee it wouldn't find some other proxy for gender, and the project was killed in 2017.
 
-The terrifying part? The model was doing exactly what we asked it to do: learn from historical patterns. But only with oversight, and understanding exactly what the source of the model's training data is can we understand, and diagnose, why a hiring pipeline is broken.
+The terrifying part? The model was doing exactly what we asked it to do: learn from historical patterns. Without oversight—and without checking where the training data actually came from—you cannot diagnose why a hiring pipeline is broken.
 
 ### Even ImageNet Is Broken (Sorry, Not Sorry)
 
@@ -164,7 +164,7 @@ Every model ever ranked on ImageNet was graded against those errors, and every m
 
 ### It's Not a Religion (But If It Were, Data Would Be the Scripture)
 
-Look, I'm not saying models don't matter. That would be like saying syntax doesn't matter in programming. Of course it does. But if your code is syntactically perfect but solves the wrong problem, you've just written a very pretty bug.
+Look, I'm not saying models don't matter. That would be like saying syntax doesn't matter in programming. It does. But if your code is syntactically perfect but solves the wrong problem, you've just written a very pretty bug.
 
 Every snippet in this book runs the same way, through uv; Appendix B, section B.0, has the one-time setup.
 
@@ -207,19 +207,19 @@ while accuracy < target:
 
 - Your data is genuinely clean (hint: it never is—but if there's nothing OBVIOUS, and you really, honestly have already spent time thinking about it)
 - You've hit theoretical limits (you probably haven't)
-- You need specific inductive biases (okay, fair)
+- You need specific inductive biases—built-in assumptions about the problem, like how image models expect nearby pixels to belong together (okay, fair)
 - You're writing a paper for a conference (we've all been there)
-- Inference speed is genuinely the bottleneck (not just an excuse)
+- Inference speed—how fast the trained model answers live requests—is genuinely the bottleneck (not just an excuse)
 
 ### The Balanced Approach: Having Your Cake and Eating It Too
 
-Here's what actually works in practice:
+Four habits actually work in practice:
 
-**Start by becoming one with your data.** I mean really get to know it. Take it out for coffee. Ask about its hopes and dreams. Look at random samples until your eyes bleed. (We'll dive deep into this in Chapter 6: Exploratory Data Analysis)
+**Start by becoming one with your data.** I mean really get to know it. Take it out for coffee. Ask about its hopes and dreams. Look at random samples until your eyes bleed. (Chapter 6: Exploratory Data Analysis covers this in full.)
 
 **Use boring, proven models.** ResNet for images and BERT for text are perfectly fine starting points. Use known data and known models and try to reproduce published results. THEN and ONLY THEN expand into your own data. This by itself will often reveal a number of issues with your pipeline.
 
-**Let data guide architecture choices.** If your error analysis shows the model can't handle long-range dependencies, *then* consider attention mechanisms. Don't start with a solution looking for a problem.
+**Let data guide architecture choices.** If your error analysis shows the model struggles to connect facts far apart in a long document (long-range dependencies), *then* consider attention mechanisms—architectures built to weigh distant parts of an input against each other. Don't start with a solution looking for a problem.
 
 **Iterate on both, but maintain a 1:4 ratio.** For every hour of model fiddling, spend four hours on data. It's like the golden ratio, but for ML.
 
@@ -247,7 +247,7 @@ A VP at a financial services firm said it out loud during an audit. The auditor 
 
 The audit did not go well.
 
-**Every piece of data should carry its own history.** Not just "what is this value?" but "where did it come from, what happened to it, and why?" This isn't bureaucratic overhead—it's survival. That recorded trail—where a value came from and every transformation it passed through—is called *lineage*. When (not if) something goes wrong, lineage is the difference between a 3-hour fix and a 3-week archaeological expedition.
+**Every piece of data should carry its own history.** Recording where a value came from, what happened to it, and why is how you survive an audit—or an outage. The practice that makes that possible is called "lineage", where you keep a recorded trail of every source and transformation a value passed through (in this case, the seventeen steps between the raw input and the risk flag). When something breaks, lineage is the difference between a 3-hour fix and a 3-week archaeological expedition.
 
 ### The Schema That Grew Organically
 
@@ -259,7 +259,7 @@ Then the business needs a new field. And another. And a nullable version of an e
 
 The opposite approach—no schema at all—is equally disastrous. Teams drown in unstructured data (free text, images, logs, anything with no fixed fields to read from), spending more time parsing than analyzing.
 
-**The answer is schema evolution, not schema perfection.** Start simple. Accept messy data but quarantine it. Add structure incrementally, where it provides value. Your schema should grow like a plant—organically, in response to its environment—not like a building, designed upfront and then stuck with forever.
+**Plan for schema evolution.** Start simple. Accept messy data, quarantine it, and add structure incrementally where it provides value. A working schema grows like a plant in response to its environment rather than getting poured in concrete upfront.
 
 ### The Dashboard Nobody Trusted
 
@@ -267,9 +267,9 @@ A retail company had beautiful dashboards. Real-time data, gorgeous visualizatio
 
 The data scientists had learned not to trust the numbers. Too many times, the dashboard showed something alarming, they'd investigate, and discover it was a data quality issue, not a real problem. After enough false alarms, they started ignoring the dashboards entirely. When a real problem finally showed up, nobody noticed for three days.
 
-**Observability isn't about pretty dashboards—it's about trust.** The defense against "the numbers look fine and the data is lying" is something called "observability", where you instrument the pipeline so you can tell from the outside what it is actually doing on the inside (in this case, null rates and value ranges tracked right next to the business metrics). Your monitoring should tell you not just what the numbers are, but whether you should believe them. Alert on anomalies in the data itself, not just anomalies in the results. Build confidence intervals. Show your work.
+**Observability is about trust.** The defense against "the numbers look fine and the data is lying" is something called "observability", where you instrument the pipeline so you can tell from the outside what it is actually doing on the inside (in this case, null rates and value ranges tracked right next to the business metrics). Good monitoring tells you whether you should believe the numbers on the screen. Alert on anomalies in the data itself alongside anomalies in the results. Include confidence intervals—bands showing how uncertain an estimate is—and show your work.
 
-Documentation helps, but running systems tell the truth in a way documentation can't. The best pipelines are self-describing: you can look at the metrics and understand not just what happened, but why.
+Documentation helps, but running systems tell the truth in a way documentation can't. The best pipelines are self-describing: you can look at the metrics and understand both what happened and why.
 
 ### The Tuesday Bug
 
@@ -297,7 +297,7 @@ The next person to debug your pipeline might be you, six months from now, having
 
 [Gartner predicted back in 2018](https://www.gartner.com/en/newsroom/press-releases/2018-02-13-gartner-says-nearly-half-of-cios-are-planning-to-deploy-artificial-intelligence) that through 2022, 85% of AI projects would deliver erroneous outcomes "due to bias in data, algorithms or the teams responsible for managing them."
 
-Read where they put the blame. Two of those three are data problems outright, and the third is the people who were supposed to be looking at the data. Let's learn from the fallen.
+Read where they put the blame: biased data, biased algorithms (which usually learned that bias from the data), and the teams responsible for managing them. Let's learn from the fallen.
 
 ### Case Study 1: The Recommendation Engine That Recommended Everything
 
@@ -331,14 +331,14 @@ What they did there is something called "feature engineering", where you reshape
 Timeline of disaster:
 
 **Day 1**: "We'll catch every fraudster!" 
-**Day 30**: Model deployed, 99.9% accuracy!
+**Day 30**: Model deployed, 99.9% validation accuracy!
 **Day 31**: Customer service phone lines melt
 **Day 45**: 40% false positive rate discovered
 **Day 60**: Grandmas can't buy groceries
 **Day 90**: Project "paused indefinitely"
 
 **Root Cause Analysis:**
-- Class imbalance of 1:100,000 not handled—one fraud per hundred thousand honest transactions, so the model learns that "not fraud" is nearly always the right answer. It needed SMOTE or similar: Synthetic Minority Over-sampling Technique, which manufactures plausible extra examples of the rare class, `SMOTE().fit_resample(X, y)` from the imbalanced-learn library (covered in Chapter 21)
+- Class imbalance of 1:100,000 mishandled—with one fraud per hundred thousand honest transactions, raw accuracy is meaningless (guessing "not fraud" every time scores 99.999%), and crudely lowering the alert threshold to catch fraud floods legitimate shoppers with false declines. It needed proper imbalance handling such as SMOTE (Synthetic Minority Over-sampling Technique, which manufactures plausible extra examples of the rare class: `SMOTE().fit_resample(X, y)` from the `imbalanced-learn` library, covered in Chapter 21)
 - Only trained on caught fraud (selection bias: the training set held only the fraud someone had already noticed, so the model learned to find fraud that looks like fraud you already catch)
 - Time zones not normalized (3am in Tokyo ≠ suspicious)
 - No feedback loop built in
@@ -370,11 +370,11 @@ def get_sensor_data():
     return data, quality_score, metadata
 ```
 
-The pandas version of the forward fill in that block is `data.resample("1min").asfreq().ffill(limit=5)`: put every sensor on a one-minute grid, then repeat the last reading (it does not interpolate between neighbours) for at most five minutes, leaving anything beyond that visibly missing.
+The pandas version of the forward fill in that block is `data.resample("1min").asfreq().ffill(limit=5)`: put every sensor on a one-minute grid, then repeat the last reading (it does not interpolate between neighbors) for at most five minutes, leaving anything beyond that visibly missing.
 
 ## 1.6 What's Next: The Price of Getting This Wrong
 
-Here's what I haven't told you yet: all these failures have price tags.
+Every one of these failures came with a price tag.
 
 The recommendation engine that recommended everything? $50M in development costs for a fancy sorting algorithm. The fraud detection system with 40% false positives? Estimated $12M in lost customer lifetime value from people who got their cards declined and never came back. The predictive maintenance system that predicted the past? $8M in "prevented" failures that had already happened.
 
@@ -436,11 +436,11 @@ Look, I know data work isn't sexy. It doesn't get you papers at NeurIPS. It does
 
 But you know what? It works. It ships. It makes money. It actually solves problems.
 
-In Chapter 2, we're going to dive into data types—the fundamental building blocks that determine whether your model thinks a ZIP code is a really big number or a categorical variable. We'll explore why "structured" data lies to you, why timestamps are secretly the hardest data type, and why your Boolean field contains the string "false" (which evaluates to True).
+In Chapter 2, we'll dig into data types—the fundamental building blocks that determine whether your model thinks a ZIP code is a really big number or a categorical variable (a label, not a quantity). We'll explore why "structured" data lies to you, why timestamps are secretly the hardest data type, and why your Boolean field contains the string "false" (which evaluates to True).
 
 Until then, stop reading blogs about the latest architecture and go look at your actual data. Yes, right now. Open a Jupyter notebook, load a random batch, and really LOOK at it. Nobody does this and comes back empty-handed.
 
-And remember the leverage: an hour spent making your data better pays back many times over in model tuning you never have to do. That's not a motivational poster; that's math.
+And remember the payoff: an hour spent making your data better saves many hours of model tuning you never have to do.
 
 Now go forth and clean your data. The ML gods (and your future self) will thank you.
 
