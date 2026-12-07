@@ -134,11 +134,15 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Nested cross-validation.** An inner loop picks a setting (how many features to keep, which hyperparameter) and an outer loop that never saw the choosing reports the score. Chapter 15.
 
+**Nominal, ordinal, and cyclical categories.** Three kinds of categorical labels: nominal values have no order (country), ordinal values have an order without guaranteed spacing (credit ratings), and cyclical values wrap back around (hour of day). Chapter 13.
+
 **Normalization against context.** Expressing a raw number relative to the reference the domain says matters instead of reading it on its own: this transaction over this cardholder's own 90-day median. The knowledge is in the denominator. Chapter 14.
 
 **Observability.** Instrumenting a pipeline so you can tell from the outside what it is doing inside: null rates and value ranges tracked next to the business metrics. You stop asking whether the dashboard is green and start asking whether to believe it. Chapter 1.
 
 **One-hot encoding.** Giving every category its own yes/no column, exactly one of them hot per row. The correct default for most cases; its cost is width. Chapter 13.
+
+**Ordinal encoding.** Mapping ordered categories to sequential integers such as 0, 1, 2. Appropriate when the labels have a real order, though it quietly assumes equal spacing between steps. Chapter 13.
 
 **Outlier.** A value far from the rest of its column, or far from where the other columns say it should be. That is what every detector finds, and it is not a property of the number: whether it is an error or a fact is a claim about the process. Chapter 11.
 
