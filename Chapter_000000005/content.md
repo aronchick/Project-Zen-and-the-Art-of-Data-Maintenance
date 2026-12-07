@@ -12,11 +12,11 @@ Note which number that is, though. For homes *not* currently on the market—whi
 
 The problem wasn't the models. The problem was the data feeding those models.
 
-Zillow's iBuying algorithm relied on third-party listing feeds with inconsistent update frequencies, with some sources refreshed daily, others weekly, creating temporal mismatches that the model couldn't detect. They ingested user-submitted "Zestimates" that homeowners actively gamed to inflate their property values. They pulled MLS data (the Multiple Listing Service feeds realtors use to list homes) that lagged actual market conditions by weeks, sometimes months. And they wrapped all of this in synthetic confidence intervals that masked the fundamental uncertainty baked into every input.
+Zillow's iBuying algorithm relied on third-party listing feeds with inconsistent update frequencies, with some sources refreshed daily, others weekly, creating temporal mismatches that the model couldn't detect. They ingested user-submitted "Zestimates" that homeowners actively gamed to inflate their property values. They pulled MLS data (the Multiple Listing Service feeds realtors use to list homes) that lagged actual market conditions by weeks, sometimes months. And they wrapped all of this in synthetic confidence intervals that masked the uncertainty baked into every input.
 
-Meanwhile, competitors like Opendoor and Offerpad, using essentially the same iBuying model in the same markets during the same pandemic-era volatility, weathered the storm. Not because they had better algorithms. Because they had better data acquisition strategies. They had built systems that could detect when their inputs were drifting from reality. They had guardrails that caught systematic overpayment before it metastasized into an $881 million tumor.
+Meanwhile, competitors like Opendoor and Offerpad, using essentially the same iBuying model in the same markets during the same pandemic-era volatility, weathered the storm. They survived on better data acquisition strategies. They had built systems that could detect when their inputs were drifting from reality. They had guardrails that caught systematic overpayment before it metastasized into an $881 million tumor.
 
-No amount of model sophistication can overcome acquisition-layer garbage. You can build the most elegant neural network ever conceived, tune hyperparameters until your validation curves sing, achieve state-of-the-art performance on every benchmark—and still lose nearly a billion dollars because your training data was fundamentally unreliable.
+No amount of model sophistication can overcome acquisition-layer garbage. You can build the most elegant neural network ever conceived, tune every knob until your validation curves sing, top every benchmark—and still lose nearly a billion dollars because your training data was unreliable.
 
 That's the bile you should feel rising. Not because Zillow failed—companies fail all the time—but because they had every advantage except the one that mattered. They had the data scientists, the compute resources, the market position, the capital. What they didn't have was a clear-eyed understanding of where their data actually came from and what that meant for the decisions it was informing.
 
@@ -38,7 +38,7 @@ In practice, first-party data comes with its own special category of lies.
 
 The most common lie is "we have all this data!" No, you have all this raw exhaust with no schema, no documentation, no consistency guarantees, and no clear ownership. The petabytes of event logs a team points to proudly turn out, on inspection, to hold seventeen different JSON structures for the "same" event type, timestamps in four different time zones, and user IDs that changed format after a platform migration three years ago that nobody wrote down.
 
-The best payments and fraud teams treat this as gospel. They don't just log transactions—they build an instrumentation framework that enforces schema at write time, attaches context automatically, and versions every change to the event structure. When they train fraud-detection models, they know exactly what each field means, when the definition changed, and how to handle historical data that predates current schemas. This isn't free. It's expensive upfront investment in instrumentation infrastructure. But it's why their models actually work.
+The best payments and fraud teams treat this as gospel. Instead of dumping raw transactions into a log, they build an instrumentation framework that enforces schema at write time, attaches context automatically, and versions every change to the event structure. When they train fraud-detection models, they know exactly what each field means, when the definition changed, and how to handle historical data that predates current schemas. This isn't free. It's expensive upfront investment in instrumentation infrastructure. But it's why their models actually work.
 
 The hidden cost of first-party data is instrumentation debt. You can't analyze what you didn't log. And by the time you realize you should have been logging the user's session context alongside their purchase events, you've got eighteen months of historical data that's permanently incomplete. Every "quick ship" that skipped proper event logging is a hole in your future training data. Every schema change that wasn't versioned is a discontinuity your models will have to paper over—or fail on.
 
@@ -50,13 +50,13 @@ In practice, partnership data is where schema discipline quietly falls apart.
 
 The promise is always compelling: "Our partner will give us their customer data, and we'll combine it with our product data, and together we'll have this complete picture of the customer journey!" The reality involves months of negotiation over data formats, quarterly fire drills when the partner changes their schema without telling you, liability nightmares when someone's personal information ends up somewhere it shouldn't be, and endless meetings about whose definition of "active customer" is correct.
 
-Data-sharing consortia collapse over this constantly, and rarely for technical reasons. A retail co-op's initiative dies because the partners cannot agree on update cadence. One partner pushed daily updates; another pushed weekly. Some partners sent full snapshots; others sent only deltas. By the time the data engineering team built a system to reconcile all of this, the underlying business reality had drifted so far from the harmonized dataset that the models trained on it were worse than models trained on single-partner data alone.
+Data-sharing consortia collapse over this constantly, and rarely for technical reasons. A retail co-op's initiative dies because the partners cannot agree on update cadence. One partner pushed daily updates; another pushed weekly. Some partners sent full snapshots; others sent only deltas (just the rows that changed since the last drop). By the time the data engineering team built a system to reconcile all of this, the underlying business reality had drifted so far from the harmonized dataset that the models trained on it were worse than models trained on single-partner data alone.
 
-Second-party data works when you have clear contracts, genuinely shared incentives, technical alignment on formats and cadence, and—the part everyone skips—explicit ownership of what happens when things go wrong. If your partnership agreement doesn't include an SLA (a service-level agreement: a written commitment with a number in it) for schema change notification, you don't have a data partnership. You have a ticking time bomb.
+Second-party data works when you have clear contracts, genuinely shared incentives, technical alignment on formats and cadence, and explicit ownership of what happens when things go wrong. Without an SLA (a service-level agreement: a written commitment with a number in it) for schema-change notification, a data partnership is a ticking time bomb.
 
 ### 5.1.3 Third-Party Data: The Vendor Roulette
 
-Third-party data is purchased from aggregators—companies whose entire business is collecting data from various sources and reselling it. Marketing databases, credit data, demographic data, firmographic data. The pitch is always impressive: "We have 300 million consumer profiles with 2,000 attributes each!"
+Third-party data is purchased from aggregators—companies whose entire business is collecting data from various sources and reselling it. Marketing databases, credit data, demographic data, firmographic data (the company-level equivalent of demographics: size, industry, revenue). The pitch is always impressive: "We have 300 million consumer profiles with 2,000 attributes each!"
 
 The reality is some mix of stale, duplicated, inferred, and outright fabricated, in proportions the vendor will not tell you and has usually never measured.
 
@@ -74,9 +74,9 @@ The legal reality is considerably more complicated.
 
 The hiQ Labs v. LinkedIn saga is instructive here. hiQ, a data analytics company, scraped publicly available LinkedIn profiles to power their "people analytics" products—tools that helped employers identify which employees were at risk of leaving. LinkedIn sent a cease-and-desist letter and implemented technical measures to block hiQ's scraping. What followed was six years of litigation that bounced between the Ninth Circuit and the Supreme Court.
 
-The Ninth Circuit initially ruled that scraping publicly available data doesn't violate the Computer Fraud and Abuse Act—you can't "exceed authorized access" when no authorization is required in the first place. But after the Supreme Court remanded the case in light of its Van Buren decision, and after years of additional litigation, the parties finally settled in December 2022. LinkedIn won. hiQ agreed to a permanent injunction, paid $500,000 in damages, and had to destroy all data and algorithms derived from their scraping.
+The Ninth Circuit initially ruled that scraping publicly available data doesn't violate the Computer Fraud and Abuse Act (CFAA)—you can't "exceed authorized access" when no authorization is required in the first place. After the Supreme Court remanded the case in light of its Van Buren decision, however, the district court ruled against hiQ on breach of contract for violating LinkedIn's user agreement with automated scraping and fake accounts, and the parties settled in December 2022. LinkedIn won. hiQ agreed to a permanent injunction, accepted a $500,000 judgment, and had to destroy all data and algorithms derived from their scraping.
 
-The lesson isn't that scraping is always illegal—it often isn't, especially for genuinely public data like government records or published research. The lesson is that Terms of Service violations, contract claims, and state unfair competition laws can all be used to attack your scraping operation even when CFAA claims fail. If your business model depends on scraping, you need actual lawyers who specialize in this area, not engineers who read blog posts about Beautiful Soup.
+Scraping genuinely public data like government records or published research is often legal. Even when CFAA claims fail, though, Terms of Service violations, contract claims, and state unfair competition laws can still shut down a scraping operation. If your business model depends on scraping, you need actual lawyers who specialize in this area, not engineers who read blog posts about Beautiful Soup.
 
 ### 5.1.5 Synthetic Data: The New Frontier
 
@@ -104,13 +104,13 @@ Accuracy is the most intuitive quality dimension: does the data reflect reality?
 
 The measurement problem is that ground truth is expensive. You can't verify every address by sending a letter and waiting for it to bounce. You can't validate every timestamp against an atomic clock. So you sample—`df.sample(200, random_state=0)` pulls two hundred rows to check by hand—and your sampling strategy determines what you can actually know about accuracy.
 
-Medical imaging labels illustrate this challenge vividly. When you train a model to detect tumors in radiology images, your ground truth is typically radiologist annotations. But radiologists disagree. Radiologists disagree with each other at rates that would alarm most consumers of their output, and disagree with their own prior readings often enough that intra-reader variability is its own field of study. So what's the "true" label for a contested image? You can use consensus voting, but that biases toward common interpretations. You can use pathology confirmation, but that's only available for a subset of cases. You can use follow-up imaging, but that adds temporal lag and selection bias (the cases you can confirm are no longer a fair sample of the cases you have).
+Medical imaging labels illustrate this challenge vividly. When you train a model to detect tumors in radiology images, your ground truth is typically radiologist annotations. But radiologists disagree—with each other at rates that would alarm most consumers of their output, and with their own prior readings often enough that intra-reader variability is its own field of study. So what's the "true" label for a contested image? You can use consensus voting, but that biases toward common interpretations. You can use pathology confirmation, but that's only available for a subset of cases. You can use follow-up imaging, but that adds temporal lag and selection bias (the cases you can confirm are no longer a fair sample of the cases you have).
 
-The practical question isn't "is this data perfectly accurate?" The practical question is "what accuracy do I actually need, and can I verify that this dataset meets that threshold?" A recommendation system probably doesn't need to know exact addresses—ZIP code accuracy might be sufficient. A fraud detection system probably needs timestamp accuracy to the second. Define your requirements before you start measuring, or you'll measure everything and learn nothing actionable.
+Skip "is this data perfectly accurate?" Ask instead: "what accuracy does this decision actually need, and can I verify that this dataset meets that threshold?" A recommendation system probably doesn't need to know exact addresses—ZIP code accuracy might be sufficient. A fraud detection system probably needs timestamp accuracy to the second. Define your requirements before you start measuring, or you'll measure everything and learn nothing you can act on.
 
 ### 5.2.2 Completeness: Is It All There?
 
-Completeness is about missing data—missing values, missing records, missing relationships. The rate is one line, `df.isna().mean()`, which gives the share of nulls in every column. And the critical insight is that not all missingness is created equal.
+Completeness is about missing data—missing values, missing records, missing relationships. The rate is one line, `df.isna().mean()`, which gives the share of nulls in every column. The catch is that two nulls in the same column can mean completely different things.
 
 A null left by someone who skipped a page on a survey and a null left by someone too angry to finish the form are the same character in your database and completely different facts about the world. Statisticians have a taxonomy for this—MCAR, MAR, and MNAR: missing completely at random, missing at random, and missing not at random—and Chapter 10 gives it a whole chapter, because which one you're holding decides whether you can delete the row, fill it in, or neither.
 
@@ -136,18 +136,18 @@ Timeliness measures data age relative to decision requirements. The measurement 
 
 The latency spectrum runs from real-time streaming (sub-second) through near-real-time (seconds to minutes) to batch (hours to days) to historical analysis (weeks to months). Each point on this spectrum has radically different infrastructure requirements, costs, and failure modes.
 
-The over-engineering trap is assuming everything needs to be real-time. Teams build elaborate streaming pipelines—Kafka clusters, Flink jobs (the standard open-source machinery for moving and processing events the instant they happen), real-time feature stores—for data that ultimately feeds a weekly dashboard nobody opens until Tuesday. The operational overhead of maintaining that real-time infrastructure vastly exceeded any value it provided. They could have run a simple batch job on Sunday night and achieved the same business outcome at a fraction of the cost and complexity.
+The over-engineering trap is assuming everything needs to be real-time. Teams build elaborate streaming pipelines—Kafka clusters, Flink jobs (the standard open-source machinery for moving and processing events the instant they happen), real-time feature stores—for data that feeds a weekly dashboard nobody opens until Tuesday. The operational overhead of maintaining that real-time infrastructure dwarfs any value it provides; a simple batch job on Sunday night achieves the same business outcome at a fraction of the cost and complexity.
 
 Match freshness requirements to actual decision cadence. If your business process runs weekly, daily freshness is probably sufficient. If your model is retrained monthly, real-time features are overkill for training—though you might still need them for inference (the model making live predictions on new data). Be honest about what your use case actually requires, not what sounds impressive in a design document.
 
 ### 5.2.5 Validity: Does It Follow the Rules?
 
-Validity means data conforms to defined formats and constraints. Dates are actual dates. Phone numbers have the right number of digits. Foreign keys reference records that actually exist. Amounts are within plausible ranges. In pandas, those rules are a boolean mask, and the rows that fail it go to quarantine rather than quietly through:
+Validity means data conforms to defined formats and constraints. Dates are actual dates. Phone numbers have the right number of digits. Foreign keys (IDs pointing to another table, like a `customer_id` on an order) reference records that actually exist. Amounts are within plausible ranges. In pandas, those rules are a boolean mask, and the rows that fail it go to quarantine rather than quietly through:
 
 ```python
 valid = (
     df["amount"].between(0, 1_000_000)
-    & df["phone"].str.fullmatch(r"\d{10}").fillna(False)
+    & df["phone"].str.fullmatch(r"\d{10}", na=False)
     & df["customer_id"].isin(customers["customer_id"])  # the foreign key exists
 )
 quarantine = df[~valid]   # hold for a human; never let it through silently
@@ -158,17 +158,17 @@ The standard lie is "we have a schema!" The questions that matter: is it enforce
 
 Schemas that exist only in documentation are not schemas—they're aspirations. Data producers will violate undocumented constraints constantly, because they don't know the constraints exist. Even documented schemas get violated when enforcement happens at read time rather than write time, because by then it's too late. The bad data is already in your system, propagating through downstream transformations, corrupting model training runs, producing predictions based on garbage inputs.
 
-Here is the pattern that repeats everywhere: a phone number field that "passes validation" because it matches a regex, but the number belongs to nobody. The format is valid. The content is garbage. Validity checking is a necessary but insufficient condition for data quality. It catches obvious structural errors but can't tell you whether the structurally-correct data actually corresponds to reality.
+A phone number field can "pass validation" because it matches a regex while still belonging to nobody. The format is valid. The content is garbage. Validity checking is a necessary but insufficient condition for data quality. It catches obvious structural errors but can't tell you whether the structurally-correct data actually corresponds to reality.
 
 Validate at ingestion, not at discovery. Reject or quarantine non-conforming records before they enter your data lake (the cheap bulk store where raw data lands first; Chapter 8 covers the architecture). Make schema enforcement a gate, not a report.
 
 ### 5.2.6 Uniqueness: Is It Counted Once?
 
-Uniqueness means no unintended duplicates. `df.duplicated(subset=["order_id"]).sum()` counts the repeats and `df.drop_duplicates(subset=["order_id"])` removes them; the hard part is deciding which columns define "the same" record. This sounds simple until you try to implement it in a distributed system with multiple data sources, eventual consistency, and entity resolution challenges.
+Uniqueness means no unintended duplicates. `df.duplicated(subset=["order_id"]).sum()` counts the repeats and `df.drop_duplicates(subset=["order_id"])` removes them; the hard part is deciding which columns define "the same" record. This sounds simple until you try to implement it in a distributed system with multiple data sources, eventual consistency (where distributed copies take time to catch up with each other), and entity resolution challenges.
 
-The join explosion is a classic failure mode. You join two tables with a one-to-many relationship, forgetting that each parent record will match multiple child records. Suddenly your aggregation is overcounting by 3x, and your marketing attribution model thinks you have three times the conversions you actually have. Multi-million dollar budget decisions get made on dashboards that were systematically overcounting because nobody caught a join explosion.
+The join explosion is a classic failure mode. You join an orders table to a line-items table where each order has three items, forgetting that each parent row now repeats three times. Suddenly your aggregation is overcounting by 3x, and your marketing attribution model thinks you have three times the conversions you actually have. In pandas, `orders.merge(items, on="order_id", validate="one_to_one")` (or `"many_to_one"`) stops a silent join explosion on the spot by raising an error the instant keys repeat unexpectedly. Multi-million dollar budget decisions get made on dashboards that were systematically overcounting because nobody caught a join explosion.
 
-Entity resolution—determining whether two records represent the same real-world entity—is genuinely hard. Is "John Smith" at "123 Main Street" the same person as "J. Smith" at "123 Main St"? Probably. Maybe. The challenge is distinguishing true matches from false matches at scale, with acceptable precision (the share of the matches you declare that are real) and recall (the share of the real matches you actually find), in a way that doesn't require manual review of millions of potential match pairs.
+Entity resolution—determining whether two records represent the same real-world entity—is genuinely hard. Is "John Smith" at "123 Main Street" the same person as "J. Smith" at "123 Main St"? Probably. Maybe. The challenge is distinguishing true matches from false matches across millions of records, with acceptable precision (the share of the matches you declare that are real) and recall (the share of the real matches you actually find), in a way that doesn't require manual review of millions of potential match pairs.
 
 The critical distinction is between deterministic IDs and probabilistic matching—and knowing which you're using. A deterministic ID (customer_id, SSN, email) gives you certainty about identity but requires that the ID actually propagate correctly through all your systems. Probabilistic matching (name + address similarity, behavioral patterns) handles fuzzy cases but introduces false positive and false negative rates. Both are valid approaches. Using one while thinking you're using the other is a recipe for systematic over- or under-counting.
 
@@ -188,11 +188,11 @@ The scorecard needs teeth. If quality drops below a threshold, what happens? If 
 
 ### 5.3.2 Automated Profiling: Know Your Data Before It Knows You
 
-Automated profiling tools examine your data and report on its statistical properties—distributions, cardinality (the number of distinct values in a column), null rates, correlations, freshness patterns. The landscape includes Great Expectations for validation and testing, Deequ for Spark-based quality checks, whylogs for lightweight profiling and drift detection (`why.log(df).view().to_pandas()` is the entire profile), and dozens of others.
+Automated profiling tools examine your data and report on its statistical properties—distributions, cardinality (the number of distinct values in a column), null rates, correlations, freshness patterns. The landscape includes Great Expectations for validation and testing, Deequ for Spark-based quality checks, whylogs for lightweight profiling and drift detection (`whylogs.log(df).view().to_pandas()` is the entire profile), and dozens of others.
 
-The profiling trap is building elaborate profiling pipelines that generate comprehensive reports that nobody reads. Profiling is only valuable if it triggers action. The question isn't "what can we learn about our data?" The question is "what would we do differently if a specific metric changed?"
+The profiling trap is building elaborate profiling pipelines that generate comprehensive reports that nobody reads. Profiling earns its keep only when you know what you would do differently if a specific metric moved.
 
-Start with the profiles that would actually change behavior. If your null rate for a critical feature (a column the model actually learns from) exceeds 5%, you need to investigate before training. If your cardinality for a categorical variable (one that holds labels like region or plan tier, rather than quantities) doubles unexpectedly, something changed upstream. If your distribution shape shifts dramatically from last week, drift is occurring—drift being the data's statistical shape changing over time, so the model is now seeing a world it wasn't trained on. These are actionable signals. Comprehensive reports on 500 columns, generated nightly and stored in S3 buckets nobody opens, are not actionable signals.
+Start with the profiles that would actually change behavior. If your null rate for a critical feature (a column the model actually learns from) exceeds 5%, you need to investigate before training. If your cardinality for a categorical variable (one that holds labels like region or plan tier, rather than quantities) doubles unexpectedly, something changed upstream. If your distribution shape shifts dramatically from last week, drift is occurring—drift being the data's statistical shape changing over time, so the model is now seeing a world it wasn't trained on. Those are signals you can act on. Comprehensive reports on 500 columns, generated nightly and stored in S3 buckets nobody opens, are not.
 
 The cost-benefit of automated profiling tips positive earlier than most teams think. Even simple profiling—null rates, basic statistics, freshness checks—catches a surprising number of data quality issues before they reach production. `df.describe(include="all")` and `df.nunique()` are most of a basic profile; the heavier tools add distributions and drift on top. You don't need a sophisticated platform to start. You need the discipline to look at what even basic profiling reveals.
 
@@ -212,7 +212,7 @@ Service Level Agreements for data quality formalize the relationship between dat
 
 The dimensions worth SLA-ing include freshness (data will be available within X hours of generation), completeness (null rate for critical fields will not exceed Y%), accuracy (verified through periodic sampling), and availability (the data will be queryable Z% of the time). Be specific. "High quality data" isn't an SLA. "Null rate below 2% for customer_id field, measured daily" is an SLA—and, as code, it is `assert df["customer_id"].isna().mean() < 0.02`, run by the daily job.
 
-Ownership is crucial. Who's responsible when the SLA is violated? In many organizations, "the data team" owns everything data-related, which means nobody owns anything specifically. Effective SLAs assign accountability to specific teams or individuals: the team that produces the data is responsible for its quality at the source, the platform team is responsible for ingestion and transformation, and consuming teams are responsible for validation at their layer.
+Who's responsible when the SLA is violated? In many organizations, "the data team" owns everything data-related, which means nobody owns anything specifically. Effective SLAs assign accountability to specific teams or individuals: the team that produces the data is responsible for its quality at the source, the platform team is responsible for ingestion and transformation, and consuming teams are responsible for validation at their layer.
 
 Enforcement mechanisms turn SLAs from aspirations into commitments. Automated alerting when SLA metrics approach thresholds. Escalation paths when violations occur. Incident processes that treat data quality failures with the same seriousness as production outages. If your response to an SLA violation is "we'll discuss it next sprint," you don't have an SLA. You have a wish list.
 
@@ -255,7 +255,7 @@ orders_contract.validate(df)   # raises SchemaError on the first violation
 
 Versioning strategies distinguish breaking from non-breaking changes. Adding a new optional field is typically non-breaking—existing consumers can ignore it. Removing a field, changing a type, or modifying semantics is breaking—existing consumers may fail. Contracts should specify versioning policies: how much notice is given before breaking changes, how long deprecated versions are supported, what the upgrade path looks like.
 
-The companies that make data contracts work at scale—across hundreds of internal teams—treat data products like API products, with explicit versioning, documentation requirements, and deprecation policies. Producers can't just change their outputs without following the contract process. Consumers can rely on stability guarantees that let them build without constantly chasing upstream changes.
+The companies that make data contracts work across hundreds of internal teams treat data products like API products, with explicit versioning, documentation requirements, and deprecation policies. Producers can't just change their outputs without following the contract process. Consumers can rely on stability guarantees that let them build without constantly chasing upstream changes.
 
 ---
 
@@ -281,17 +281,17 @@ Administrative metadata answers "who owns this, and what's its status?" Lineage 
 
 ### 5.5.3 Metadata Management Systems
 
-The tool landscape includes DataHub (open-source, originated at LinkedIn), Apache Atlas (part of the Hadoop ecosystem), Amundsen (open-source, originated at Lyft), and commercial offerings like Atlan and Alation. They all provide some combination of data cataloging, lineage tracking, and search capabilities.
+The tool landscape includes DataHub (open-source, originated at LinkedIn), Apache Atlas (built for Hadoop), Amundsen (open-source, originated at Lyft), and commercial offerings like Atlan and Alation. They all provide some combination of data cataloging, lineage tracking, and search capabilities.
 
 The catalog trap is building a beautiful catalog that nobody uses. The problem is usually workflow integration. If data scientists have to leave their notebook environment, navigate to a separate web application, and search for metadata, they won't do it. The catalog becomes a compliance checkbox, populated once during onboarding and never consulted again.
 
-What makes catalogs sticky is integration with existing workflow. Metadata that appears inline in query editors. Lineage that's surfaced when debugging pipeline failures. Search that's accessible from the command line or the IDE. LinkedIn's DataHub adoption strategy focused on embedding metadata into the tools engineers already used rather than expecting engineers to come to the catalog.
+Catalogs stick when metadata shows up inside the tools engineers already use: inline in query editors, surfaced automatically when debugging pipeline failures, and searchable from the command line or IDE. LinkedIn's DataHub adoption strategy focused on embedding metadata into the tools engineers already used rather than expecting engineers to come to the catalog.
 
 ### 5.5.4 Automated Metadata Collection
 
 Schema inference can automatically extract structural metadata from data sources. Connect to your databases, crawl your data lake, extract table and column definitions. This is solved technically but only captures structure, not semantics. Just because we know a column is a VARCHAR(50) doesn't mean we know it represents customer email addresses.
 
-Lineage extraction tracks data flow through transformations. Modern orchestration tools like Airflow, dbt, and Databricks can automatically capture lineage as jobs run. This tells you which upstream tables feed into which downstream tables, making impact analysis (what breaks if I change this?) and root cause analysis (where did this bad data come from?) tractable.
+Lineage extraction tracks data flow through transformations. Modern pipeline tools like Airflow, dbt, and Databricks can automatically capture lineage as jobs run. This tells you which upstream tables feed into which downstream tables, making impact analysis (what breaks if I change this?) and root cause analysis (where did this bad data come from?) tractable.
 
 Usage analytics reveal what data is actually being used. Which tables are queried frequently? Which columns appear in joins? Which datasets have active readers versus zombie datasets that exist but are never touched? Usage data helps prioritize curation efforts—invest in documenting the data that people actually use.
 
@@ -327,23 +327,23 @@ Lineage tracks data flow from source to destination through all intermediate tra
 
 Lineage granularity matters. Table-level lineage tells you that Table A depends on Table B. Column-level lineage tells you that Column A.foo comes from Column B.bar. Row-level lineage tells you that specific rows in the output came from specific rows in the input. Finer granularity provides more precise impact analysis but is more expensive to compute and store.
 
-For tooling: Apache Atlas (Hadoop ecosystem), OpenLineage (a cross-platform lineage spec), Marquez (the reference implementation of OpenLineage), and lineage features in commercial platforms like Atlan and Monte Carlo. Most modern orchestration tools can emit lineage events automatically as jobs run.
+For tooling: Apache Atlas (for Hadoop), OpenLineage (a cross-platform lineage spec), Marquez (the reference implementation of OpenLineage), and lineage features in commercial platforms like Atlan and Monte Carlo. Most modern orchestration tools can emit lineage events automatically as jobs run.
 
 ### 5.6.4 Practical Implementation
 
 Start small. Don't try to capture lineage for everything at once. Begin with critical paths—the pipelines that feed your most important models or dashboards. Get lineage working reliably for those, then expand coverage incrementally.
 
-Automate extraction. If data engineers have to manually document lineage, it will be wrong and incomplete. Integrate lineage capture with your orchestration tools so it happens automatically as part of pipeline execution. Airflow, dbt, Prefect—all of them have mechanisms for emitting lineage, either natively or through plugins.
+Automate extraction. If data engineers have to manually document lineage, it will be wrong and incomplete. Integrate lineage capture with your pipeline and orchestration tools so it happens automatically as jobs run. Airflow, dbt, Prefect—all of them have mechanisms for emitting lineage, either natively or through plugins.
 
 Make it queryable. Lineage data that sits in log files is only useful during incident investigation. Lineage that's indexed and searchable lets engineers ask ad hoc questions: What depends on this table? Where does this column come from? What's the full path from source to this feature?
 
-A practical example: you notice a data quality issue in a dashboard metric. With good lineage, you can trace backward from that metric, through the transformations and joins that computed it, to the source tables where the bad data originated. You identify the culprit source, fix the upstream issue, and validate that the fix propagates correctly. Without lineage, you're grep-ing through job definitions and making educated guesses about what transforms what.
+A practical example: you notice a data quality issue in a dashboard metric. With good lineage, you can trace backward from that metric, through the transformations and joins that computed it, to the source tables where the bad data originated. You identify the culprit source, fix the upstream issue, and validate that the fix propagates correctly. Without lineage, you're grepping through job definitions and making educated guesses about what transforms what.
 
 ---
 
 ## 5.7 The Acquisition Audit: A Practical Framework
 
-Theory is useful. Checklists are actionable. Here's a practical framework for auditing data acquisition that you can apply to any new data source, any existing pipeline you're inheriting, or any dataset someone is trying to convince you to use.
+Theory is useful; a checklist catches mistakes before they ship. Run this three-stage audit on any new data source, any existing pipeline you're inheriting, or any dataset someone is trying to convince you to use.
 
 ### 5.7.1 Before You Acquire: Due Diligence Checklist
 
@@ -367,7 +367,7 @@ Lineage capture tags every record with source, timestamp, and batch identifier. 
 
 ### 5.7.3 After Acquisition: Continuous Monitoring
 
-Drift detection watches for distribution changes that signal problems. If your input feature distributions start shifting, your model's predictions may become unreliable even if nothing else changed. Establish baselines, monitor deviations, alert when drift exceeds thresholds. The workhorse test is the two-sample Kolmogorov–Smirnov: `scipy.stats.ks_2samp(baseline[col], today[col]).pvalue` compares today's distribution of a column against the baseline's, and a tiny p-value means the shape has moved. Chapter 9 covers drift monitoring properly.
+Drift detection watches for distribution changes that signal problems. If your input feature distributions start shifting, your model's predictions may become unreliable even if nothing else changed. Establish baselines, monitor deviations, alert when drift exceeds thresholds. The workhorse check is the two-sample Kolmogorov–Smirnov test, which measures the largest gap between two samples' cumulative distributions: `res = scipy.stats.ks_2samp(baseline[col], today[col])` returns both a p-value (how likely the shift is by random chance) and a `.statistic` from 0 (identical) to 1 (no overlap). On large daily batches, even tiny harmless shifts push `res.pvalue` near zero, so alert on `res.statistic` crossing a threshold you choose rather than on the p-value alone. Chapter 9 covers drift monitoring properly.
 
 Freshness monitoring confirms data is arriving when expected. If your daily batch hasn't landed by 6 AM, something is wrong upstream. Don't wait for consumers to complain—detect staleness proactively.
 
@@ -409,7 +409,7 @@ Take a single number off a dashboard an executive looks at and walk it backward 
 
 You now know where data comes from and how to assess whether it's any good. But assessment requires investigation. You have to sit with the distributions, hunt the anomalies, and build enough intuition to know what normal looks like before you can recognize broken.
 
-That's exploratory data analysis: the art of asking your data questions before you start making demands. And it's harder than it sounds—because data is remarkably good at lying when you ask the wrong questions. The next chapter is about asking the right ones.
+That's exploratory data analysis: the art of asking your data questions before you start making demands. And it's harder than it sounds—because data lies easily when you ask the wrong questions. The next chapter is about asking the right ones.
 
 ---
 
