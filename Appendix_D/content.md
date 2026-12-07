@@ -104,6 +104,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Labeling guideline.** The written spec for your ground truth: what to do with sarcasm, mixed sentiment, and the case nobody anticipated, with worked examples. The gaps are where the bugs live. Chapter 7.
 
+**Lakehouse.** A storage layer combining cheap object storage with open table formats (such as Iceberg, Hudi, or Delta Lake) that add ACID transactions, schema enforcement, and time travel directly over raw files. Warehouse guarantees at data-lake storage prices. Chapters 3 and 8.
+
 **Lambda architecture.** Running a slow, complete batch path and a fast, approximate streaming path side by side and merging them. It looks like the best of both; it is the business logic written twice. Chapter 8.
 
 **Lineage.** The record of where a column came from and every transformation it passed through on the way, so that a bad number can be traced to its source. Chapter 1.
@@ -156,6 +158,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 
 **Schema drift.** The upstream structure changing under you without anyone changing your code: a field renamed or retyped by a team that never heard of your model. Nothing errors; the numbers stop meaning what they meant. Chapter 2.
 
+**Schema-on-write and schema-on-read.** Two bargains about when types get enforced: schema-on-write formats (Parquet, Avro) store the schema alongside the data when writing, while schema-on-read formats (CSV, JSON) leave the reader to guess column types when loading. Chapter 3.
+
 **Selection and reduction.** Two ways to have fewer columns: selection keeps a subset of the originals and discards the rest; reduction replaces them with a smaller number of constructed mixtures nobody can walk to. Chapter 15.
 
 **Serving.** Running the trained model on live requests to make real decisions, as opposed to training, where it learns from history. Also called inference. Chapter 9.
@@ -205,6 +209,8 @@ Every concept this book introduces gets its full introduction once, in the chapt
 **Windowing.** Grouping a stream of events into time boxes and computing over the box instead of the raw events: orders per five minutes instead of every click. Chapter 18.
 
 **Winsorizing.** Pulling every value above a chosen percentile down to that percentile's value (and likewise below). A cap that keeps the row and discards the extreme. Chapter 11.
+
+**Zero-copy.** Handing data between tools or processes by passing a pointer to bytes where they already sit in memory rather than serializing or duplicating them. The mechanism behind Apache Arrow's fast cross-language interchange. Chapter 3.
 
 ## D.2 Acronyms and Abbreviations
 

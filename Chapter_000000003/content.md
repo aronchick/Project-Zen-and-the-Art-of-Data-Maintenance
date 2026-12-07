@@ -12,7 +12,7 @@ Plainly, then: what the two sides have to share is something called a "file form
 
 ## 3.1 JSON: The Accidental Standard That Ate the World
 
-When Douglas Crockford formalized JSON in 2001, he intended to create a "lightweight data-interchange format" based on a subset of JavaScript. He succeeded beyond anyone's wildest dreams, accidentally creating a format that would become the backbone of modern web APIs despite being fundamentally broken in ways that haunt developers daily.
+When Douglas Crockford formalized JSON in 2001, he intended to create a "lightweight data-interchange format" based on a subset of JavaScript. He succeeded beyond anyone's wildest dreams, accidentally creating a format that would become the backbone of modern web APIs despite being broken in ways that haunt developers daily.
 
 The irony? JSON was supposed to be the simple alternative to XML. Crockford's design philosophy was to be minimal, portable, textual, and a subset of JavaScript. What we got instead was a format that every programming language interprets slightly differently.
 
@@ -50,7 +50,7 @@ Which of these is the actual price? Trick question—they're ALL prices from rea
 
 ### The Enterprise Anti-Pattern Hall of Fame
 
-The Norway example in the opener is real, but it's just the tip of the iceberg. Here's what real-world JSON looks like:
+The Norway example in the opener is real, but it's just the tip of the iceberg. Real-world enterprise JSON often looks like this:
 
 ```json
 {
@@ -104,7 +104,7 @@ JSON.parse('{"value": 9007199254740993}')  // Returns: 9007199254740992 (off by 
 Number.MAX_SAFE_INTEGER  // 9007199254740991
 
 // This breaks Twitter IDs, database primary keys, and cryptocurrency values
-JSON.parse('{"tweet_id": 1457299976568098816}')  // Loss of precision!
+JSON.parse('{"tweet_id": 1457299976568098817}')  // Returns 1457299976568098816 (off by 1!)
 
 // The "solution" many APIs use
 {
@@ -136,7 +136,7 @@ MongoDB's extended JSON created multiple competing date formats:
 {"date": "Wed Jan 01 2025 00:00:00 GMT+0000 (UTC)"}
 ```
 
-Good luck writing a parser that handles all of these. And good luck when someone switches MongoDB versions mid-project. pandas will take either of the first two shapes if you tell it which one you have: `pd.to_datetime(s, utc=True)` for the ISO string, `pd.to_datetime(ms, unit="ms", utc=True)` for the millisecond integer.
+Good luck writing a parser that handles all of these. And good luck when someone switches MongoDB versions mid-project. pandas will take either the ISO string or the millisecond count if you tell it which one you have: `pd.to_datetime(s, utc=True)` for the ISO string, `pd.to_datetime(int(ms), unit="ms", utc=True)` for the millisecond value (casting to `int` first if it arrived as a string).
 
 ### Surviving JSON in Production
 
@@ -148,8 +148,8 @@ Good luck writing a parser that handles all of these. And good luck when someone
 Not this:
 ```json
 {"created": "01/15/2025"}
-{"created": 1705318200}
-{"created": "Monday, January 15, 2025"}
+{"created": 1736937000}
+{"created": "Wednesday, January 15, 2025"}
 ```
 
 **Use strings for large numbers:**
@@ -173,14 +173,14 @@ Not this:
 import ijson
 
 # Stream parse large JSON files instead of loading into memory
-parser = ijson.items(open('huge.json', 'rb'), 'results.item')
-for item in parser:
-    process(item)  # Process one item at a time
+with open('huge.json', 'rb') as f:
+    for item in ijson.items(f, 'results.item'):
+        process(item)  # Process one item at a time
 ```
 
 ### The Paradox of JSON's Success
 
-JSON succeeded not despite its flaws but because of them. Its looseness allows gradual API evolution without breaking clients, human debugging without special tools, universal language support without complex libraries, and flexibility that rigid formats can't match.
+JSON succeeded because of those very flaws. Its looseness allows gradual API evolution without breaking clients, human debugging without special tools, universal language support without complex libraries, and flexibility that rigid formats can't match.
 
 As Martin Kleppmann notes in "Designing Data-Intensive Applications," JSON's popularity is evidence that ease of use matters more than efficiency for many applications. The format won because it shipped, not because it was perfect.
 
@@ -225,12 +225,12 @@ df = pd.DataFrame({
 })
 
 # Save as CSV vs Parquet
-df.to_csv('data.csv', index=False)     # 410 MB on disk
-df.to_parquet('data.parquet')          # 38 MB on disk (11x smaller!)
+df.to_csv('data.csv', index=False)     # ~463 MB on disk
+df.to_parquet('data.parquet')          # ~151 MB on disk (~3x smaller, even with uncompressible random floats)
 
-# Reading performance
-%timeit pd.read_csv('data.csv', usecols=['user_id', 'value'])  # 2.3 seconds
-%timeit pd.read_parquet('data.parquet', columns=['user_id', 'value'])  # 0.08 seconds (29x faster!)
+# Reading performance (two columns out of four)
+pd.read_csv('data.csv', usecols=['user_id', 'value'])         # ~1.0 second
+pd.read_parquet('data.parquet', columns=['user_id', 'value']) # ~0.1 second (~10x faster)
 ```
 
 **Predicate Pushdown:** Parquet files carry metadata about each column chunk, including min and max values, and that lets the reader do something called "predicate pushdown", where you apply the filter (the predicate) before the data leaves disk rather than after it lands in memory (in this case, skipping every chunk whose max date is older than the one you asked for). Most of the file never gets read:
@@ -251,7 +251,7 @@ feb_data = pq.read_table(
 
 ### Real-World Performance: What Actually Changed
 
-Uber's analytics infrastructure shows what Parquet enables at scale. Their second-generation platform [moved from JSON to Parquet](https://www.uber.com/blog/uber-big-data-platform/) specifically so that schema and data traveled together, which removed the standing vulnerability to upstream format changes that had plagued the first generation—the same class of failure Chapter 2 spent a whole section on. They also wrote their own Parquet reader for Presto (a distributed SQL query engine), and report that it processes data ["anywhere from 2-10x faster compared to when we used the original open source reader"](https://www.uber.com/blog/presto/). That is the difference between analysts waiting on results and getting them before their coffee cools.
+Uber's analytics infrastructure shows what Parquet delivers in production. Their second-generation platform [moved from JSON to Parquet](https://www.uber.com/blog/uber-big-data-platform/) specifically so that schema and data traveled together, which removed the standing vulnerability to upstream format changes that had plagued the first generation—the same class of failure Chapter 2 spent a whole section on. They also wrote their own Parquet reader for Presto (a distributed SQL query engine), and report that it processes data ["anywhere from 2-10x faster compared to when we used the original open source reader"](https://www.uber.com/blog/presto/). That is the difference between analysts waiting on results and getting them before their coffee cools.
 
 The columnar magic works because reading 3 columns from a 200-column dataset means touching 1.5% of the data instead of all of it. On a query engine that bills by bytes scanned, that ratio is your invoice. Treat the compression multipliers you see quoted around Parquet as advertising—they depend entirely on how repetitive your columns are—and measure your own. Exercise 2 at the end of this chapter takes fifteen minutes and gives you a number that is actually about your data.
 
@@ -259,7 +259,7 @@ The columnar magic works because reading 3 columns from a 200-column dataset mea
 
 Parquet shines when you're reading specific columns across millions of rows—the classic analytics pattern. Data warehouses, cloud-native workflows, anything where you write once and query endlessly. The compression alone can cut your S3 bill in half.
 
-But Parquet is immutable. You can't append a row; you rewrite the whole file. Streaming pipelines need Avro, a row-oriented format that stores its schema alongside the data and is built for appending one record at a time. If your analysts live in Excel, they'll revolt—you can't double-click a Parquet file. And for datasets under 100MB? CSV is fine. Don't overcomplicate things.
+But Parquet is immutable. You can't append a row; you rewrite the whole file. Streaming pipelines need Avro, a row-oriented format that stores its schema alongside the data and is built for appending one record at a time (in Python, the `fastavro` library writes and reads them with `fastavro.writer(f, schema, records)` and `fastavro.reader(f)`). If your analysts live in Excel, they'll revolt—you can't double-click a Parquet file. And for datasets under 100MB? CSV is fine. Don't overcomplicate things.
 
 ### Parquet Optimization Tips
 
@@ -267,17 +267,15 @@ Parquet, like SO MANY projects, has a litany of configuration options.
 
 Compression choice is a speed-versus-size tradeoff. Snappy decompresses fast but compresses modestly—use it when query latency matters more than storage cost. Zstd at level 9 achieves 30-50% smaller files but takes longer to write and read. For cold storage, which you'll query rarely, zstd wins. For hot analytics tables, snappy keeps your dashboards snappy.
 
-Row group size determines your query's minimum read unit: a row group is the chunk of rows Parquet writes as one block, each carrying its own min/max statistics. The default (usually 64MB or ~1 million rows) works for most analytics, but if your typical query touches only recent data, smaller row groups (50,000 rows) let Parquet skip more aggressively. The tradeoff: smaller groups mean more metadata overhead and less compression efficiency. Tune based on your actual query patterns, not theoretical optimization.
+Row group size determines your query's minimum read unit: a row group is the chunk of rows Parquet writes as one block, each carrying its own min/max statistics. The default (usually 64MB or ~1 million rows) works for most analytics, but if your typical query touches only recent data, smaller row groups (50,000 rows) let Parquet skip more aggressively. The tradeoff: smaller groups mean more metadata overhead and less compression efficiency. Tune based on your actual query patterns, not theory.
 
 Sorting before writing is free performance. When you sort by your most-filtered column (usually timestamp), Parquet's min/max statistics become useful—queries for "last 7 days" can skip row groups whose max timestamp is too old without reading them. Unsorted data scatters your target rows across every group, defeating the skip logic entirely.
 
-Partitioning splits one logical dataset into physical subdirectories. A `year=2025/month=01/` structure means queries filtered by time never touch irrelevant months. But partition only on low-cardinality columns you actually filter by. Partitioning by user_id when you have millions of users creates millions of tiny files—the opposite of what you want.
+Partitioning splits one logical dataset into physical subdirectories. A `year=2025/month=01/` structure means queries filtered by time never touch irrelevant months. But partition only on low-cardinality columns (columns with a small set of distinct values, like country or month; Chapter 13 covers cardinality in detail) that you actually filter by. Partitioning by user_id when you have millions of users creates millions of tiny files—the opposite of what you want.
 
-Below shows some of these options and decent defaults, but YOUR MILEAGE MAY VERY!
+Below shows some of these options and decent defaults, but YOUR MILEAGE MAY VARY!
 
 ```python
-import pyarrow.parquet as pq
-
 # 1. Choose the right compression (snappy is fast, zstd is smaller)
 df.to_parquet('file.parquet', compression='zstd', compression_level=9)
 
@@ -305,7 +303,7 @@ df.to_parquet(
 
 ## 3.3 Apache Arrow: From Conversion Hell to Zero-Copy Bliss
 
-Before Apache Arrow, the data science ecosystem resembled a Tower of Babel where every tool spoke its own language. Pandas had one memory layout, Spark had another, R had a third, Julia had a fourth. Sharing data between tools required expensive serialization and deserialization.
+Before Apache Arrow, the data science world resembled a Tower of Babel where every tool spoke its own language. Pandas had one memory layout, Spark had another, R had a third, Julia had a fourth. Sharing data between tools required expensive serialization and deserialization.
 
 ```python
 # The old way: A cascade of conversions
@@ -324,7 +322,7 @@ table = pq.read_table("data.parquet")
 # Polars, DuckDB, and Spark can all consume this table without re-encoding it.
 ```
 
-The bridge to and from pandas is two calls: `pa.Table.from_pandas(df)` builds an Arrow table from a DataFrame, and `table.to_pandas()` goes back.
+The bridge to and from pandas is two calls (with `import pyarrow as pa`): `pa.Table.from_pandas(df)` builds an Arrow table from a DataFrame, and `table.to_pandas()` goes back.
 
 ### 3.3.1 The Zero-Copy Revolution
 
@@ -344,7 +342,7 @@ Today, Arrow has become the de facto standard for analytical workloads:
 - **Polars**: Built entirely on Arrow from the ground up (`pl.from_arrow(table)` takes an existing Arrow table directly)
 - **DuckDB**: Queries Arrow tables directly without conversion (`duckdb.sql("SELECT ... FROM arrow_table")` will read a `pyarrow.Table` sitting in a Python variable of that name)
 - **Apache Spark**: Uses Arrow for efficient data exchange with Python
-- **Ray**: Leverages Arrow for distributed data processing
+- **Ray**: Uses Arrow for distributed data processing
 
 ### 3.3.3 The Performance Impact
 
@@ -368,7 +366,7 @@ The industry has spent the last decade learning an expensive lesson: no single d
 
 ### 3.4.1 Lakehouse Architecture: The Best of Both Worlds
 
-Data warehouses (Snowflake, BigQuery: databases built for analytical queries over curated, typed tables) and data lakes (S3, ADLS: cheap object storage holding raw files of every shape) are merging into "lakehouses" that provide structured queries over unstructured storage. This isn't a marketing trend; it's a survival response to an architectural contradiction that's been bleeding companies dry for a decade.
+Data warehouses (Snowflake, BigQuery: databases built for analytical queries over curated, typed tables) and data lakes (S3, ADLS: cheap object storage holding raw files of every shape) are merging into "lakehouses" that provide structured queries over unstructured storage. It's a survival response to an architectural contradiction that's been bleeding companies dry for a decade (Chapter 8 compares warehouses, lakes, and lakehouses in depth).
 
 The problem: warehouses give you fast, governed queries but charge by the byte. At scale, bills can hit $120K/month and keep climbing without even breaking a sweat. So companies dump raw data into cheap object storage instead, but then need armies of engineers to make that data queryable, reliable, and not a governance nightmare. Most enterprises ended up running both: a warehouse for the data people actually trusted, a lake for everything else, and a fragile pipeline stitching them together. Double the infrastructure, double the engineering burden, and analysts still couldn't get answers without a three-week ETL request (extract, transform, load: the batch jobs that copy data from one system into another, reshaping it on the way).
 
@@ -376,13 +374,13 @@ Lakehouses collapse this into one layer. Open formats like Iceberg and Hudi add 
 
 ### 3.4.2 What This Looks Like in Practice
 
-Airbnb's warehouse upgrade tells the real story. Moving their event-ingestion framework from Hive-on-Tez to Spark 3 with Iceberg, they report [more than 50% compute resource savings and a 40% reduction in job elapsed time](https://medium.com/airbnb-engineering/upgrading-data-warehouse-infrastructure-at-airbnb-a4e18f09b6d5). Worth being precise about what that measures: it is one workload, and the gain comes from the engine and the table format together, not from Iceberg alone. But the cost savings weren't the headline. Iceberg eliminated their Hive Metastore bottleneck (the central catalog that tracked where every table partition lived, and which every query had to ask), which meant engineers stopped debugging partition overloads at 2am and started building features that actually shipped. Schema changes that used to require costly table rewrites now happen at the metadata level. That's the pattern you see across the industry: the table format migration pays for itself in infrastructure savings, but the real ROI is engineering hours redirected from babysitting pipelines to building product.
+Airbnb's warehouse upgrade tells the real story. Moving their event-ingestion framework from Hive-on-Tez to Spark with Iceberg, they report [more than 50% compute resource savings and a 40% reduction in job elapsed time](https://medium.com/airbnb-engineering/upgrading-data-warehouse-infrastructure-at-airbnb-a4e18f09b6d5). Worth being precise about what that measures: it is one workload, and the gain comes from the engine and the table format together, not from Iceberg alone. But the cost savings weren't the headline. Iceberg eliminated their Hive Metastore bottleneck (the central catalog that tracked where every table partition lived, and which every query had to ask), which meant engineers stopped debugging partition overloads at 2am and started building features that actually shipped. Schema changes that used to require costly table rewrites now happen at the metadata level. That's the pattern you see across the industry: the table format migration pays for itself in infrastructure savings, but the real ROI is engineering hours redirected from babysitting pipelines to building product.
 
 ### 3.4.3 Lance: An Emerging Format for the AI Era
 
 *Note: Lance is young and still maturing. It's here because the problem it targets is real and getting more common, not because it's a settled choice—verify production-readiness for your own use case before betting on it.*
 
-Lance combines columnar storage (like Parquet) with native vector indexing for AI workloads. The problem it solves is real: every company now holds something called "embeddings", where you have a model turn a text or an image into a long list of numbers arranged so that similar things land near each other (OpenAI, Cohere, and the rest will sell you them by the million), and storing those vectors in Parquet requires a separate vector database (Pinecone, Weaviate: a store built to find the nearest neighbors of a vector quickly) at significant cost. You end up with your metadata in one system and your embeddings in another, stitched together by application code that inevitably drifts.
+Lance combines columnar storage (like Parquet) with native vector indexing for AI workloads. The problem it solves is real: every company now holds something called "embeddings", where you have a model turn a text or an image into a long list of numbers arranged so that similar things land near each other (for example, turning "running shoes" and "sneakers" into two lists of numbers that sit close together, far from "toaster"; OpenAI, Cohere, and the rest will sell you them by the million, and Chapter 13 covers embeddings for tabular categories), and storing those vectors in Parquet requires a separate vector database (Pinecone, Weaviate: a store built to find the nearest neighbors of a vector quickly) at significant cost. You end up with your metadata in one system and your embeddings in another, stitched together by application code that drifts over time.
 
 Lance unifies these:
 
@@ -416,13 +414,13 @@ Polyglot persistence just means running more than one storage system, each chose
 | Stream Processing | Kafka + Flink | Batch ETL | Latency floor is your batch interval, by construction |
 | Graph Traversal | Neo4j | Recursive CTEs (SQL queries that call themselves) | Each hop is another join over the whole edge table |
 
-Shopify's architecture demonstrates polyglot persistence at scale. Their data platform combines [Apache Kafka](https://shopify.engineering/running-apache-kafka-on-kubernetes-at-shopify) for event streaming—billions of events a day across their clusters—with [Vitess-sharded MySQL](https://shopify.engineering/capturing-every-change-shopify-sharded-monolith) (one logical database split across many servers) for transactional data and Redis for caching. Each technology handles what it's optimized for: Kafka buffers high-volume events without blocking producers, MySQL with Vitess provides ACID transactions with horizontal scaling, and Redis delivers sub-millisecond lookups for session data.
+Shopify's architecture shows polyglot persistence in production. Their data platform combines [Apache Kafka](https://shopify.engineering/running-apache-kafka-on-kubernetes-at-shopify) for event streaming—billions of events a day across their clusters—with [Vitess-sharded MySQL](https://shopify.engineering/capturing-every-change-shopify-sharded-monolith) (one logical database split across many servers) for transactional data and Redis for caching. Each technology handles what it's optimized for: Kafka buffers high-volume events without blocking producers, MySQL with Vitess provides ACID transactions with horizontal scaling, and Redis delivers sub-millisecond lookups for session data.
 
 The alternative—forcing MySQL to handle event streaming, caching, and OLAP queries (online analytical processing: the big aggregating reads that scan millions of rows)—would require either vertical scaling to increasingly expensive hardware or accepting degraded performance across all workloads. Polyglot architectures trade operational complexity for the ability to match each data access pattern to purpose-built infrastructure.
 
 ## 3.5 Format Selection: A Decision Framework
 
-After all the theory, here's what actually matters when choosing formats:
+After all the theory, choosing a format comes down to a few practical trade-offs:
 
 ### The Quick Decision Matrix
 
@@ -432,7 +430,7 @@ After all the theory, here's what actually matters when choosing formats:
 | API interchange | JSON | Everything speaks it | Type ambiguity |
 | Analytics/ML | Parquet | Fast, compressed, typed | Not human-readable |
 | Streaming | Avro | Schema evolution | Learning curve |
-| In-memory | Arrow | Zero-copy | Still maturing |
+| In-memory | Arrow | Zero-copy | Not for cold disk storage |
 | Legacy systems | CSV | It just works | It """works""" |
 | Please no | XML | Job security | It's not 2001 |
 
@@ -455,7 +453,7 @@ After all the theory, here's what actually matters when choosing formats:
 - Constantly → JSON blob with validation layer
 - Every sprint → You have bigger problems
 
-Schema evolution matters more than most teams realize until it's too late. Your data schema *will* change: new fields get added, old ones deprecated, types get refined. Bare Parquet handles the easy half of this—append a column and readers that don't know about it simply don't read it—and handles the rest badly. Rename a column, change a type, or reorder fields, and behavior depends on which engine is reading and whether it matches by name or by position. Avro was designed for exactly this problem: it stores the writer's schema alongside the data and resolves it against the reader's schema explicitly. This is also precisely the gap that Iceberg and Delta fill on top of Parquet, by tracking column identity in metadata instead of leaving it to the file. If your upstream systems change frequently (and they will), format choice determines whether that's a Tuesday or a two-week migration project.
+Schema evolution matters more than most teams realize until it's too late. Your data schema *will* change: new fields get added, old ones deprecated, types get refined. Bare Parquet handles the easy half of this—append a column and readers that don't know about it simply don't read it—and handles the rest badly. Rename a column, change a type, or reorder fields, and behavior depends on which engine is reading and whether it matches by name or by position. Avro was designed for exactly this problem: it stores the writer's schema alongside the data and resolves it against the reader's schema explicitly. This is also precisely the gap that Iceberg and Delta Lake fill on top of Parquet, by tracking column identity in metadata instead of leaving it to the file. If your upstream systems change frequently (and they will), format choice determines whether that's a Tuesday or a two-week migration project.
 
 **4. What's the access pattern?**
 - Full scans → Parquet (columnar wins)
@@ -494,11 +492,11 @@ def detect_and_load(file_path):
     with open(file_path, 'rb') as f:
         header = f.read(8)
     
-    if header.startswith(b'PAR1') or header.endswith(b'PAR1'):
+    if header.startswith(b'PAR1'):
         return pd.read_parquet(file_path)
     elif header.startswith(b'PK'):
         return pd.read_excel(file_path)
-    elif header[0:1] == b'{' or header[0:1] == b'[':
+    elif header.lstrip()[:1] in (b'{', b'['):
         return pd.read_json(file_path)
     else:
         return pd.read_csv(file_path)  # CSV is the fallback
@@ -533,6 +531,8 @@ df.to_parquet('test_gzip.parquet', compression='gzip')
 for f in ['test.csv', 'test_snappy.parquet', 'test_zstd.parquet', 'test_gzip.parquet']:
     print(f"{f}: {os.path.getsize(f) / 1024 / 1024:.1f} MB")
 ```
+
+Save this as `format_test.py` and run it with `uv run --with pandas --with pyarrow python format_test.py` (see Appendix B.0 if you haven't used `uv` yet).
 
 ### Exercise 3: The JSON Horror Hunt (Time: ~20 minutes)
 
